@@ -4,7 +4,7 @@
 |---|---|
 | Source prompt | [PROMPT.md](PROMPT.md) |
 | Spec created | 2026-12-05 |
-| Status | **Steps 0–1 done; Step 2 next (blocked on the VM-size decision for Step 3)** (see [§12 Build Plan](#12-build-plan-living-checklist)) |
+| Status | **Steps 0–2 done; Step 3 next** (see [§12 Build Plan](#12-build-plan-living-checklist)) |
 | Owner of execution | Claude (authoring only — never deploys to the user's subscription) |
 
 This spec turns PROMPT.md into a buildable plan. It records how I read the prompt, the conflicts and gaps I found, the design decisions that settle them, what the deliverable must contain, and how each part will be checked. §12 is the step-by-step plan. I'll update it as work progresses.
@@ -29,7 +29,7 @@ A complete **tutorial repository** (not a deployment): Markdown lessons in numbe
 | # | Issue in the prompt | Risk if ignored | Resolution (decision) |
 |---|---|---|---|
 | C1 | Lessons explain files that live elsewhere in the repository (`terraform/`, `config/`, `scripts/`, `game/`). | Lesson text drifts from the files it describes: wrong paths, stale snippets, files no lesson ever explains. | Lessons **link** to the real files (relative links, with line anchors where useful) and quote only short excerpts. A docs check (§10) fails on broken relative links, on any important file that no lesson links to, and on quoted excerpts that no longer match their source file. One source of truth: the code a lesson points at is the code that was validated. |
-| C2 | "Make complete teardown the normal end of every lab session" vs. "resources persistent between lab sessions". | If everything is deleted every time, Perforce history is lost between sessions. If things persist, money is spent while idle. | **Two-tier lifecycle.** `rg-p4lab-core-*` is ephemeral and deleted every session. `rg-p4lab-persist-*` holds a single Standard_LRS storage account (backups + artifacts), costs cents per month, and is protected by a `CanNotDelete` lock. Two teardown modes: `-Mode Session` (core only) and `-Mode Full` (everything, plus purge of soft-deleted items, plus a zero-billable verification). Sample content can always be re-seeded from Git, so persistence is a convenience and never a requirement. |
+| C2 | "Make complete teardown the normal end of every lab session" vs. "resources persistent between lab sessions". | If everything is deleted every time, Perforce history is lost between sessions. If things persist, money is spent while idle. | **Two-tier lifecycle.** `rg-p4lab-core-*` is ephemeral and deleted every session. `rg-p4lab-persist-*` holds a single Standard_LRS storage account (backups + artifacts), costs cents per month, and its storage account is protected by a `CanNotDelete` lock. Two teardown modes: `-Mode Session` (core only) and `-Mode Full` (everything, plus purge of soft-deleted items, plus a zero-billable verification). Sample content can always be re-seeded from Git, so persistence is a convenience and never a requirement. |
 | C3 | "Verify current pricing against official documentation", but there's no access to the user's subscription. | Made-up or stale prices. | Get prices from the **Azure Retail Prices API** (`https://prices.azure.com/api/retail/prices`, public, no auth). Record the query, the date, the region, and the currency. Mark every number as *region and agreement dependent, retrieved on YYYY-MM-DD*. Never quote a price without a source. |
 | C4 | "Do not build or deploy the system yourself." | Untested IaC. | Validation is **offline only**: `terraform fmt -check`, `terraform init -backend=false` + `terraform validate`, tflint (azurerm ruleset) if obtainable, PSScriptAnalyzer, Python unit tests for the sample game, YAML parsing, and a dry-run harness. `terraform plan`/`apply` are **instructions to the learner**, never run by me. The tutorial must say plainly that the code was statically validated but not deployed by the author. |
 | C5 | No inbound exposure to the internet, but VMs need outbound internet (apt, Perforce and Jenkins package repos). From 31 Mar 2026, **new VNets default to private subnets** (no default outbound access) when using API ≥ 2025-07-01. | VMs can't install packages, and cloud-init fails silently. | Explicit outbound through a **Standard public IP per VM** (≈ cents per hour) with an NSG that **denies all inbound except the workstation /32**. Weighed against a NAT Gateway (fixed hourly charge plus data processing, more expensive for a 1-person lab). Set `defaultOutboundAccess: false` on subnets explicitly and teach why. *Verify against the current "default outbound access" doc during the build.* |
@@ -84,7 +84,7 @@ A complete **tutorial repository** (not a deployment): Markdown lessons in numbe
 **State management:**
 - **Remote state in Azure Blob** (`azurerm` backend, `use_azuread_auth = true`, so no storage account keys). State can contain sensitive values, so the state container is private, Entra-auth only, versioned, and only the learner has data-plane access to it.
 - **Bootstrap chicken-and-egg:** the state storage account can't be created by the configuration that stores its state in it. Decision: a small, idempotent `scripts/Initialize-TfState.ps1` creates `rg-p4lab-tfstate` plus its storage account and container with the Azure CLI (it's the only non-Terraform infrastructure, and the tutorial explains why). It costs cents per month and is deleted last, by `Remove-Lab.ps1 -Mode Full`, after both stacks are destroyed.
-- **Two stacks, two state files:** `persist` (storage for backups and artifacts, lock, budget) and `core` (everything ephemeral). `core` reads `persist` outputs with a `terraform_remote_state` data source. Session teardown is `terraform destroy` on `core` only. The persist storage account also has `lifecycle { prevent_destroy = true }` and the `CanNotDelete` management lock; full teardown removes the lock (scripted, flagged) and passes a variable that turns off the guard.
+- **Two stacks, two state files:** `persist` (storage for backups and artifacts, lock, budget) and `core` (everything ephemeral). `core` reads `persist` outputs with a `terraform_remote_state` data source. Session teardown is `terraform destroy` on `core` only. The persist storage account also has `lifecycle { prevent_destroy = true }` and a `CanNotDelete` management lock on the account. `prevent_destroy` must be a literal, so no variable can turn it off: full teardown doesn't use `terraform destroy` on persist. It removes the lock (scripted, flagged), deletes the persist resource group with the Azure CLI, and then deletes the state account, which discards the persist state with it.
 - **Locking:** the azurerm backend uses blob leases. The tutorial shows a stuck-lock failure and `terraform force-unlock` as a troubleshooting exercise.
 - **Secrets never pass through Terraform:** secrets are generated by `New-LabSecrets.ps1` and written straight to Key Vault after `core` creates the vault. Terraform creates the vault and its RBAC only, never `azurerm_key_vault_secret` resources with values, so secrets don't end up in state or plan output. SSH **public** keys are the only key material passed as variables.
 - **Version pinning:** `required_version` and `required_providers` with `~>` constraints, and `.terraform.lock.hcl` committed so provider hashes are reproducible.
@@ -127,7 +127,7 @@ Workstation (Win11, dynamic public IP)
 │ Log Analytics + DCR + action group + alerts                              │
 │ Budget (RG scope), auto-shutdown schedules, Azure Policy assignments    │
 └──────────────────────────────────────────────────────────────────────────┘
-┌──────────── rg-p4lab-persist-<env> (PERSISTENT, CanNotDelete lock) ─────┐
+┌──────────── rg-p4lab-persist-<env> (PERSISTENT, lock on the storage acct) ┐
 │ Storage st p4lab<suffix> (Standard_LRS, no shared key)                  │
 │   containers: p4-backups, artifacts, build-metadata                      │
 │   lifecycle: delete artifacts > 14d, backups > 30d; blob soft delete 7d  │
@@ -389,15 +389,15 @@ Status legend: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blo
 - [x] 1.3 `scripts/Test-Docs.ps1` (links, orphan files, excerpt drift, placeholders) — built early so each lesson is checked as it lands
 
 ### Step 2 — Terraform: persist stack and governance
-- [ ] 2.1 `terraform/persist/` (versions, azurerm backend, providers with `features {}` soft-delete settings, variables with validation)
-- [ ] 2.2 Persist RG + storage account (containers, lifecycle, blob soft delete, firewall, `shared_access_key_enabled = false`) + `CanNotDelete` lock + `prevent_destroy` + RG budget + policy assignments (allowed locations, allowed VM SKUs, require/inherit tag)
-- [ ] 2.3 `fmt` / `validate` / tflint clean; `.terraform.lock.hcl` generated
+- [x] 2.1 `terraform/persist/` (versions, azurerm backend, providers with `features {}` soft-delete settings, variables with validation)
+- [x] 2.2 Persist RG + storage account (containers, lifecycle, blob soft delete, firewall, `shared_access_key_enabled = false`) + `CanNotDelete` lock + `prevent_destroy` + RG budget + policy assignments (allowed locations, allowed VM SKUs, require/inherit tag)
+- [x] 2.3 `fmt` / `validate` / tflint clean; `.terraform.lock.hcl` generated (hashes for windows_amd64, linux_amd64, darwin_arm64); mocked `terraform test` suite; `tests/Terraform.Tests.ps1` runs all of it under Pester
 
 ### Step 3 — Terraform: core stack
-- [ ] 3.1 `governance.tf` (core RG, tags, policy assignments, budget) and `network.tf` (VNet, subnets with `default_outbound_access_enabled = false`, NSGs, ASGs, PIPs with DNS label)
+- [ ] 3.1 `governance.tf` (core RG, tags, policy assignments incl. **allowed VM sizes** (moved here from persist: no VMs live in persist), budget) and `network.tf` (VNet, subnets with `default_outbound_access_enabled = false`, NSGs, ASGs, PIPs with DNS label)
 - [ ] 3.2 `dns.tf`, `keyvault.tf` (RBAC mode, no secret resources), `monitoring.tf` (LAW with daily cap, DCRs, action group, alerts, diagnostic settings)
 - [ ] 3.3 `modules/linux-vm` (cloud-init via `templatefile` with non-secret values only, MI, AMA extension, DCR association, auto-shutdown); `modules/windows-vm` (behind `count = var.deploy_windows_agent ? 1 : 0`)
-- [ ] 3.4 `rbac.tf` (scoped role assignments, cross-RG to persist storage via `terraform_remote_state`)
+- [ ] 3.4 `rbac.tf` (scoped role assignments, cross-RG to persist storage via `terraform_remote_state`). **Open from Step 2:** how VM traffic passes the persist storage firewall (default Deny, workstation IP only). Options: subnet service endpoint + VNet rule (who owns the rule when core is destroyed?), or the VMs' public IPs as IP rules. Decide before writing the rule.
 - [ ] 3.5 `vms.tf`, `outputs.tf`, `lab.tfvars`
 - [ ] 3.6 Optional root configs (backup vault, bastion developer, peering, files share, custom role), each with its own state key and destroy steps
 - [ ] 3.7 `fmt` / `validate` / tflint clean for every root; lock files committed
@@ -406,7 +406,7 @@ Status legend: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blo
 - [ ] 4.1 `New-LabSecrets.ps1`, `Rotate-LabSecrets.ps1` (no echo, no files)
 - [ ] 4.2 `Deploy-Lab.ps1` (preflight → state bootstrap → fmt/validate → `plan -out` with confirmation → `apply` → idempotency re-plan → configure → health)
 - [ ] 4.3 `Update-AccessIp.ps1`
-- [ ] 4.4 `Remove-Lab.ps1` (Session = `destroy` core; Full = optional stacks → core → unlock + destroy persist → delete state RG; purge soft-deleted; Resource Graph zero check)
+- [ ] 4.4 `Remove-Lab.ps1` (Session = `destroy` core; Full = optional stacks → core → remove the storage lock + `az group delete` persist (prevent_destroy blocks `terraform destroy`) → delete state RG; purge soft-deleted; Resource Graph zero check)
 - [ ] 4.5 `Test-NoBillableResources.ps1`, `Test-Exposure.ps1`, `Test-LabHealth.ps1`, `Get-LabCostEstimate.ps1`
 - [ ] 4.6 PSScriptAnalyzer clean
 
@@ -466,3 +466,4 @@ Status legend: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blo
 | 2026-12-05 | 0 | Facts verified → `reference/verified-facts.md`; AZ-104 skeleton → `reference/az104-coverage.md`; `scripts/Update-PricingSnapshot.ps1` + `reference/pricing-snapshot.json`. Changes from verification: azurerm 5.x (not 4.x), Terraform 1.17, P4 Server 2026.2 via `p4-server`, Jenkins 2.580.3, C17 revised to a non-Unicode, case-sensitive server, 1,000-file over-limit behavior confirmed. 0.4 partly left for Step 3. |
 | 2026-12-05 | 0 | Learner supplied the 2024.2 admin guide: operator and service users need no license. C9 now plans an operator user `op-backup` for backup automation; `svc-jenkins` stays a standard user. |
 | 2026-12-05 | 1 | Repository skeleton (`.gitattributes`, `.gitignore`, `.tflint.hcl`, folder READMEs, root `README.md` course map, `PROGRESS.md`); `scripts/lib/LabCommon.ps1`, `scripts/Test-Preflight.ps1`, `scripts/Initialize-TfState.ps1`, `scripts/Test-Docs.ps1`; 18 Pester tests in `tests/`. Preflight on the author's subscription found Basv2 vCPU quota = 0 in eastus2 (see verified-facts); B2s fallback prices added to the snapshot. `Initialize-TfState.ps1` was dry-run (`-WhatIf`) only; nothing was created in Azure. |
+| 2026-12-05 | 2 | `terraform/persist/` stack: RG, hardened storage account (Entra only, firewall Deny + workstation IP, soft delete 7 days), three private containers, lifecycle (artifacts 14d, metadata 90d, backups cool at 7d and delete at 30d), `CanNotDelete` lock **on the storage account** (not the RG, so group-scoped policy and role assignments stay editable), `prevent_destroy`, RG budget (80% actual, 100% forecast), allowed-locations policy, inherit-tag policies (project, environment) with Tag Contributor for their identities. Personal values in gitignored `local.auto.tfvars`; subscription from `ARM_SUBSCRIPTION_ID`. Validated: fmt, validate (azurerm 5.16 schema), tflint, 4 mocked `terraform test` runs, built-in policy names checked live (read-only). Nothing deployed. |

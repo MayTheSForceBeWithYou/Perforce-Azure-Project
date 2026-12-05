@@ -1,0 +1,3 @@
+# Copy to local.auto.tfvars (gitignored) and fill in. Terraform loads *.auto.tfvars automatically.
+alert_email    = "<<YOU SUPPLY: email for budget alerts>>"
+workstation_ip = "<<YOU SUPPLY: your public IPv4, e.g. from (Invoke-RestMethod https://api.ipify.org)>>"
