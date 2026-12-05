@@ -118,6 +118,36 @@ Describe 'Test-Docs.ps1' {
     }
 }
 
+Describe 'cloud-init files' {
+    BeforeAll {
+        $script:cloudInit = @(Get-ChildItem (Join-Path $script:repo 'cloud-init') -Filter *.yaml)
+        $script:python = Get-Command python -ErrorAction SilentlyContinue
+    }
+    It 'exist' {
+        $script:cloudInit.Count | Should -BeGreaterThan 0
+    }
+    It 'start with #cloud-config and stay under the 64 KB customData limit once base64-encoded' {
+        foreach ($f in $script:cloudInit) {
+            $text = Get-Content $f.FullName -Raw
+            $text | Should -Match '^#cloud-config' -Because $f.Name
+            [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($text)).Length | Should -BeLessThan 65536 -Because $f.Name
+        }
+    }
+    It 'contain no secrets (customData is readable through the VM model)' {
+        foreach ($f in $script:cloudInit) {
+            # Only comment lines may mention these words.
+            $code = (Get-Content $f.FullName | Where-Object { $_ -notmatch '^\s*#' }) -join "`n"
+            $code | Should -Not -Match '(?i)(password|passwd|secret|token|BEGIN [A-Z ]*PRIVATE KEY)' -Because $f.Name
+        }
+    }
+    It 'parse as YAML' -Skip:(-not (Get-Command python -ErrorAction SilentlyContinue)) {
+        foreach ($f in $script:cloudInit) {
+            & python -c "import sys, yaml; yaml.safe_load(open(sys.argv[1], encoding='utf-8'))" $f.FullName 2>&1 | Out-Null
+            $LASTEXITCODE | Should -Be 0 -Because "$($f.Name) must be valid YAML (needs PyYAML)"
+        }
+    }
+}
+
 Describe 'Repository hygiene' {
     It 'passes Test-Docs.ps1 on this repository' {
         & pwsh -NoProfile -File (Join-Path $script:repo 'scripts' 'Test-Docs.ps1') | Out-Null

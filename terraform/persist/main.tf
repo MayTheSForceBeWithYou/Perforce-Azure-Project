@@ -49,13 +49,15 @@ resource "azurerm_storage_account" "persist" {
   min_tls_version                 = "TLS1_2"
 
   # SECURITY: the public endpoint stays on, but the firewall denies everything except your
-  # workstation. The core stack adds the lab VMs. Verify with:
+  # workstation (IP rule) and the two lab subnets (VNet rules through their service
+  # endpoints, see network.tf). Verify with:
   #   az storage account show -n <name> --query networkRuleSet
   public_network_access = "Enabled"
   network_rules {
-    default_action = "Deny"
-    bypass         = ["AzureServices"]
-    ip_rules       = [var.workstation_ip]
+    default_action             = "Deny"
+    bypass                     = ["AzureServices"]
+    ip_rules                   = [var.workstation_ip]
+    virtual_network_subnet_ids = [for s in azurerm_subnet.this : s.id]
   }
 
   blob_properties {

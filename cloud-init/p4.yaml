@@ -1,0 +1,30 @@
+#cloud-config
+# P4 server, first boot. Build step 3 baseline: OS packages and the /p4 data disk.
+# P4 Server itself is installed by config/p4/install-p4d.sh (build step 5), not here.
+# No secrets in this file: Azure returns customData to anyone who can read the VM.
+
+package_update: true
+package_upgrade: true
+packages:
+  - ca-certificates
+  - curl
+  - gnupg
+  - jq
+
+# The data disk Terraform attaches at LUN 0. Azure's udev rules name it by LUN, so this
+# never depends on /dev/sdX ordering. Formatted once; overwrite: false keeps data on reboot.
+disk_setup:
+  /dev/disk/azure/scsi1/lun0:
+    table_type: gpt
+    layout: true
+    overwrite: false
+
+fs_setup:
+  - label: p4data
+    filesystem: ext4
+    device: /dev/disk/azure/scsi1/lun0
+    partition: auto
+    overwrite: false
+
+mounts:
+  - ["LABEL=p4data", "/p4", "ext4", "defaults,nofail", "0", "2"]
