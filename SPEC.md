@@ -4,7 +4,7 @@
 |---|---|
 | Source prompt | [PROMPT.md](PROMPT.md) |
 | Spec created | 2026-12-05 |
-| Status | **Planning complete — build not started** (see [§12 Build Plan](#12-build-plan-living-checklist)) |
+| Status | **Step 0 (verify facts) done; Step 1 next** (see [§12 Build Plan](#12-build-plan-living-checklist)) |
 | Owner of execution | Claude (authoring only — never deploys to the user's subscription) |
 
 This spec turns PROMPT.md into a buildable plan. It records how I read the prompt, the conflicts and gaps I found, the design decisions that settle them, what the deliverable must contain, and how each part will be checked. §12 is the step-by-step plan. I'll update it as work progresses.
@@ -36,15 +36,15 @@ A complete **tutorial repository** (not a deployment): Markdown lessons in numbe
 | C6 | The secure access comparison includes **JIT** and **Bastion**. | JIT needs **Defender for Servers Plan 2** (billed per server-hour). The Bastion Developer SKU can't tunnel arbitrary ports such as 1666, and other Bastion SKUs bill hourly. | **Primary approach: NSG allowlist of the workstation public IP**, refreshed by an idempotent `Update-AccessIp.ps1` that redeploys only the NSG rule parameter. Jenkins UI is **never public**: it's reached through an SSH tunnel. P4 uses `ssl:` on 1666. The tutorial includes a comparison table (NSG allowlist / P2S VPN / Bastion Developer, Basic, Standard / JIT / third-party overlay). JIT and Bastion are optional exercises with their own teardown. |
 | C7 | "Azure Backup or a lower-cost alternative." Recovery Services vaults have **soft delete** on by default, which blocks resource group deletion for up to 14 days. | Teardown fails, and protected-instance charges continue. | **Primary: Perforce-native backup** (checkpoint, journal rotation, archive tarball) uploaded to Blob using the VM's managed identity, plus a **managed disk incremental snapshot** exercise. **Azure Backup is optional (AZ-104)** with a scripted teardown: stop protection, delete backup data, handle soft-deleted items, then delete the vault. |
 | C8 | Key Vault soft delete is mandatory, and Log Analytics workspaces also soft-delete. | Redeploying with the same name fails (name already exists in a deleted state). | Purge protection is **off** (lab only, flagged as a security trade-off). The azurerm provider `features {}` block sets `key_vault.purge_soft_delete_on_destroy = true` and `log_analytics_workspace.permanently_delete_on_destroy = true`, and full teardown double-checks with `az keyvault list-deleted`. Names include a deterministic suffix (`random_string` with a fixed `keepers` value stored in state). The rebuild checklist checks for soft-deleted leftovers. |
-| C9 | Perforce free tier: **5 users / 20 workspaces** (confirmed on perforce.com; P4 is the former Helix Core). The Jenkins p4 plugin creates **one workspace per job × node × executor**. | The workspace limit is exceeded silently, and server behavior degrades (an older doc mentions a 1,000-file cap, *unverified, mark it so*). | Budget the licenses: users `p4admin`, `svc-jenkins`, `dev1`, `artist1` (4 of 5, one spare for the permissions failure exercise). Workspace names use a fixed template with executors = 1 per agent. A `Remove-StaleWorkspaces` admin script and a `p4 license -u` check appear in every phase that creates workspaces. The tutorial shows the workspace count budget. |
-| C10 | Product rebrand: **Helix Core → "P4"** (P4 Server, P4V, and so on, per the 2025.2 release notes). Package names and documentation URLs may have changed. | Broken install commands and dead links. | Use the new names with "(formerly Helix Core / helix-p4d)" on first mention. Verify the current apt repo, the package name, and the configure script against package.perforce.com during the build. Pin the server version (target **2025.2**, or newer if it's GA on the verification date). |
-| C11 | Jenkins: the current LTS line is **2.580.x** (Oct 2026). **Java 17 support was dropped** as of 2.555. | Install fails on the wrong JDK. | Target Jenkins LTS 2.580.x on **Java 21 (OpenJDK)**, with a pinned `plugins.txt`. Verify the newest LTS on the verification date. |
+| C9 | Perforce free tier: **5 users / 20 workspaces** (confirmed on perforce.com; P4 is the former Helix Core). The Jenkins p4 plugin creates **one workspace per job × node × executor**. | The workspace limit is exceeded silently, and the server drops to a **1,000-file limit** for the whole system (Perforce pricing FAQ, verified 2026-12-05). | Budget the licenses: users `p4admin`, `svc-jenkins`, `dev1`, `artist1` (4 of 5, one spare for the permissions failure exercise). Workspace names use a fixed template with executors = 1 per agent. A `Remove-StaleWorkspaces` admin script and a `p4 license -u` check appear in every phase that creates workspaces. The tutorial shows the workspace count budget. |
+| C10 | Product rebrand: **Helix Core → "P4"** (P4 Server, P4V, and so on). Package names and documentation URLs changed: the old `helix-p4d` packages stop at 2024.x. | Broken install commands and dead links. | Use the new names with "(formerly Helix Core)" on first mention. Install **P4 Server 2026.2** from the `p4-server` package (pinned `2026.2-3151160~noble`) and configure with `/opt/perforce/sbin/configure-p4d.sh`. Details and sources: [reference/verified-facts.md](reference/verified-facts.md). |
+| C11 | Jenkins: the current LTS is **2.580.3** (Nov 2026). **Java 17 support ended** with 2.541.3. Java 21 support is planned to end September 2027. | Install fails on the wrong JDK, or the lab ages onto an unsupported JDK. | Target Jenkins LTS 2.580.3 on **Java 21 (OpenJDK, Ubuntu 24.04 package)**, with a pinned `plugins.txt` installed by `jenkins-plugin-manager --latest false`. Note the move to Java 25 before September 2027. |
 | C12 | "At least one Linux agent and, if cost-effective, one Windows agent." | Windows license plus memory raises cost. | The Windows agent is **off by default** (`deployWindowsAgent=false`), deployed only for its exercise, and has its own teardown. Hourly cost is shown side by side with Linux. |
 | C13 | Subscription quotas. Free trial subscriptions cap regional vCPUs (commonly 4). Three Linux VMs × 2 vCPU = 6. | Deployment fails at quota. | Assumption: **Pay-As-You-Go** subscription. A preflight script checks `az vm list-usage` against the required vCPUs per family and fails clearly. Mark quota values as subscription specific. |
 | C14 | "Ansible" is listed, but the learner's workstation is Windows. An Ansible control node needs WSL or Linux. | An extra toolchain just for configuration. | **cloud-init** (OS bootstrap, packages, disk mount, non-secret config) plus **idempotent bash scripts in the repo** pushed and run over SSH (`scp` / `ssh` from PowerShell 7, the built-in Windows OpenSSH). Explain why this is simpler than Ansible for 3–4 hosts, and name Ansible as the next step at scale. No secrets in `customData` (it's readable through the VM model). Secrets are fetched at runtime from Key Vault via IMDS and the managed identity. |
 | C15 | AZ-104 objectives that don't fit naturally (App Service, ACI/ACR, Container Apps, Load Balancer, VNet peering, Azure Files/File Sync, SSPR, management groups, and others). | Forcing services into the design, or gaps going unreported. | Natural optional fits get **optional exercises with their own teardown**: VMSS or ACI ephemeral build agents, VNet peering to a "studio branch" VNet, Azure Files share, JIT, Bastion, Azure Backup, a custom RBAC role, Entra group. Everything else is listed honestly as a **gap needing separate study** in the coverage matrix. |
 | C16 | AZ-104 skills outline version. Third-party sources cite a **17 Apr 2026** update with 5 domains. | Mapping to a stale outline. | Get the live study guide from learn.microsoft.com during the build. Record its "skills measured as of" date in the tutorial. Map phases to that exact outline wording. |
-| C17 | The prompt mentions **Unicode and case-sensitivity** but sets no choice. These are effectively irreversible after first use. | Corrupted or ambiguous assets for mixed Windows and Linux clients. | Decision: **Unicode-mode server** (`p4d -xi`, `P4CHARSET=utf8`) and **case-insensitive** (`-C1`) on Linux, the common choice for game studios with Windows artists and engines. Explain the trade-offs and why both must be set before any data exists. Verify that the Jenkins p4 plugin charset configuration works with it. |
+| C17 | The prompt mentions **Unicode and case-sensitivity** but sets no choice. Unicode mode is one-way once turned on. | Corrupted or ambiguous assets for mixed Windows and Linux clients. | Decision (revised in Step 0 from Perforce's own guidance): **non-Unicode server**, with `utf8`/`utf16` file types in the typemap for text that contains Unicode. Perforce says not to use Unicode mode if you only need to manage Unicode text files. Keep the Linux default **case-sensitive** server and enforce consistent naming with the `change-submit` trigger (rejects paths that differ from an existing path only by case), as Perforce recommends. The lesson explains both choices, why they must be made before any data exists, and when a real studio would choose otherwise. |
 | C18 | Budgets are evaluated with a delay of hours, not real time. | A false sense of protection. | Deploy budgets at **resource group scope** (`azurerm_consumption_budget_resource_group`, core and persist), plus an optional subscription budget. Teach the delay explicitly. Auto-shutdown (`azurerm_dev_test_global_vm_shutdown_schedule`) is the real-time guard, and teardown is the real guard. |
 
 ### 1.4 Things the prompt doesn't specify, and my assumptions
@@ -53,13 +53,13 @@ A complete **tutorial repository** (not a deployment): Markdown lessons in numbe
 |---|---|
 | Azure region | `eastus2` by default (wide SKU availability, typically low price). One parameter. Prices and SKUs are marked as region dependent. |
 | Subscription | Pay-As-You-Go, the learner is **Owner** (needed for role assignments and policy). This elevated right is flagged. |
-| Workstation | Windows 11, PowerShell 7.x, Azure CLI ≥ 2.91, **Terraform** (latest 1.x on the verification date; pinned with `required_version`), tflint (optional), Git, VS Code with the HashiCorp Terraform extension, Windows OpenSSH client, optional P4V. |
-| IaC | Terraform with the **azurerm 4.x** provider (pinned minor version, verified at build time), plus `random` and `cloudinit`/`templatefile`. No `azapi` unless a resource is missing from azurerm, and then it's flagged in the code. The provider is authenticated through the Azure CLI login (`az login`); no service principal secrets. |
+| Workstation | Windows 11, PowerShell 7.x, Azure CLI ≥ 2.91, **Terraform 1.17+** (pinned with `required_version = "~> 1.17"`), tflint (optional), Git, VS Code with the HashiCorp Terraform extension, Windows OpenSSH client, optional P4V. |
+| IaC | Terraform **1.17** with the **azurerm 5.x** provider (`~> 5.16`; see the 5.x changes in [reference/verified-facts.md](reference/verified-facts.md)), plus `random` and `cloudinit`/`templatefile`. No `azapi` unless a resource is missing from azurerm, and then it's flagged in the code. The provider is authenticated through the Azure CLI login (`az login`); no service principal secrets. |
 | Server OS | Ubuntu Server 24.04 LTS (Gen2) for all Linux VMs. Windows Server 2025 Datacenter Azure Edition (smallest image) for the optional agent. *Verify images with `az vm image list` at build time.* |
 | VM sizes (initial, verify availability and price) | P4 server **Standard_B2als_v2** (2 vCPU / 4 GiB); Jenkins controller **Standard_B2als_v2**; Linux agent **Standard_B2als_v2** (or B2ats_v2 1 GiB if testing shows it's enough); Windows agent **Standard_B2as_v2** (8 GiB). All Basv2 (AMD burstable). |
 | Disks | Standard SSD LRS OS disks; one Standard SSD **32 GiB data disk** on the P4 server (`/p4`, with depots, metadata, journal and logs as subdirectories, and the production best practice of separate volumes explained). |
-| Perforce | P4 Server 2025.2+ (latest GA on the verification date), free tier, `ssl:1666`. |
-| Jenkins | LTS 2.580.x+, Java 21, JCasC, plugins pinned. |
+| Perforce | P4 Server 2026.2 (`p4-server` apt package), free tier, `ssl:1666`. |
+| Jenkins | LTS 2.580.3, Java 21, JCasC, plugins pinned (versions in [reference/verified-facts.md](reference/verified-facts.md)). |
 | Build system | **Jenkins**, chosen because Perforce maintains the official `p4` plugin, it's free, it's widely used in game studios, and JCasC makes it reproducible. Alternatives considered: TeamCity (free tier limits, P4 support is good but the config-as-code story is Kotlin DSL), GitHub Actions or Azure Pipelines (no first-class P4 checkout), Unreal Horde (engine-specific). |
 | Sample game | Pure **Python 3 standard library** (no pip needed): game logic, JSON config, `unittest` tests, `compileall` as the "compile" step, deterministic generated binary assets (PNG, WAV, `.level` blobs of 1–5 MB), and a `build.py` that writes `build-info.json` and a zip. It runs the same on the Linux and Windows agents. |
 | Artifact store | Azure Blob (persist RG), **Entra auth only** (`allowSharedKeyAccess=false`), access through the agent's managed identity. Firewall: VNet service endpoint plus the workstation IP. No private endpoint (per-hour cost), which is explained as the production alternative. |
@@ -178,6 +178,7 @@ Perforce-Azure-Project/
 │  ├─ review-questions.md
 │  ├─ references.md
 │  ├─ implementation-checklist.md   # dependency order
+│  ├─ verified-facts.md             # every version, limit, price and behavior, with source and date
 │  └─ pricing-snapshot.json         # dated Retail Prices API output
 ├─ answers/pNN-<topic>/ANSWERS.md
 ├─ .gitignore                       # *.secret, *.pem, .env, out/, generated assets
@@ -208,7 +209,7 @@ Perforce-Azure-Project/
 │  └─ agent-linux.yaml
 ├─ config/
 │  ├─ p4/
-│  │  ├─ install-p4d.sh             # idempotent: repo, package, init (-xi -C1), ssl, systemd
+│  │  ├─ install-p4d.sh             # idempotent: repo, p4-server package, configure-p4d.sh, ssl, systemd
 │  │  ├─ seed-p4.sh                 # applies specs below via `p4 ... -i`
 │  │  ├─ specs/ (depot-game.txt, stream-*.txt, group-*.txt, user-*.txt, protect.txt, typemap.txt, triggers.txt)
 │  │  ├─ triggers/ (check-submit.py, notify-jenkins.sh)
@@ -233,7 +234,8 @@ Perforce-Azure-Project/
 │  ├─ Invoke-Configure.ps1          # scp + ssh config scripts in order
 │  ├─ Test-LabHealth.ps1            # end-to-end verification
 │  ├─ Test-NoBillableResources.ps1
-│  ├─ Get-LabCostEstimate.ps1       # queries Retail Prices API
+│  ├─ Update-PricingSnapshot.ps1    # queries the Retail Prices API → reference/pricing-snapshot.json
+│  ├─ Get-LabCostEstimate.ps1       # computes hourly/daily/monthly cost from the snapshot
 │  └─ Test-Docs.ps1                 # link check, orphan-file check, excerpt-drift check, placeholder check
 └─ tests/                           # offline validation (Pester + python unittest)
 ```
@@ -275,7 +277,7 @@ Phases (one folder each, reordered from the prompt for dependencies; all underly
 
 ## 6. Cost model requirements
 
-- `Get-LabCostEstimate.ps1` queries the Retail Prices API for every metered SKU in the inventory (VM compute Linux and Windows, Standard SSD disks, Standard public IP, Log Analytics ingestion, Blob LRS hot storage and operations, Key Vault operations, Private DNS zone, snapshots, and the optional Backup protected instance, Bastion, NAT Gateway, Defender P2 for comparison).
+- `Update-PricingSnapshot.ps1` queries the Retail Prices API for every metered SKU in the inventory (VM compute Linux and Windows, Standard SSD disks, Standard public IP, Log Analytics ingestion, Blob LRS hot storage and operations, Key Vault operations, Private DNS zone, snapshots, and the optional Backup protected instance, Bastion, NAT Gateway, Defender P2 for comparison).
 - Tutorial tables: per resource **hourly / daily / monthly (730 h)** if left running. Columns split compute, storage, networking, backup, monitoring, and public IP. A separate "**what still bills when deallocated**" table (disks, public IPs, storage, LAW retention, DNS zone, snapshots).
 - Every price is tagged with region, currency, retrieval date, and the API filter used. Free grants (for example the Log Analytics free allowance) are stated only if found in official docs, with a link.
 
@@ -291,7 +293,7 @@ Phases (one folder each, reordered from the prompt for dependencies; all underly
 | SSH keys | ed25519 generated on the workstation (`~/.ssh/p4lab_ed25519`); public key passed as a parameter; password auth disabled; Jenkins → agent key generated and stored only in KV |
 | Restricted network | NSG allowlist /32; agents have no inbound from the internet; Jenkins only through an SSH tunnel; `Test-Exposure.ps1` lists every NSG rule with a source of `*`/`Internet` and fails if any exist |
 | P4 TLS | `ssl:1666`, self-signed cert generated on the server (`p4d -Gc`), fingerprint verified out of band (`p4 trust`); explains the trust-on-first-use risk |
-| Jenkins credentials | Azure Key Vault credentials provider plugin (MI); nothing in JCasC is secret |
+| Jenkins credentials | Azure Key Vault credentials provider plugin (MI); nothing in JCasC is secret. The P4 `change-commit` trigger calls Jenkins with a Jenkins API token, which lives in Key Vault and is read by the P4 VM's managed identity at trigger time |
 | Rotation | `Rotate-LabSecrets.ps1` (P4 svc password, Jenkins admin, agent SSH key), with steps to verify old credentials fail |
 | Audit | Activity log, KV diagnostics, P4 `P4AUDIT` / structured logs, Jenkins audit trail plugin |
 | No secrets in params/scripts/history/logs/Git | `@secure()` params only for SSH public keys/none; secrets read from KV at runtime; `.gitignore`; a pre-commit secret scan script (regex) in `tests/` |
@@ -324,7 +326,7 @@ The PROMPT.md criteria, each mapped to a tutorial step **and** an observable che
 |---|---|
 | AZ-104 skills measured | learn.microsoft.com/credentials/certifications/resources/study-guides/az-104 |
 | P4 free tier limits | perforce.com free version control page and license docs |
-| P4 install and packages | package.perforce.com; P4 Server admin guide (2025.2+) and release notes (`ftp.perforce.com/perforce/r25.2/doc/user/relnotes.txt`) |
+| P4 install and packages | package.perforce.com; P4 Server admin guide and release notes (`ftp.perforce.com/perforce/r26.2/doc/user/relnotes.txt`) |
 | Jenkins LTS and Java | jenkins.io/changelog-stable, jenkins.io/doc/book/installing/linux, Java support policy |
 | p4 plugin and JCasC | plugins.jenkins.io/p4, plugins.jenkins.io/configuration-as-code, plugins.jenkins.io/azure-keyvault |
 | Basv2 sizes | learn.microsoft.com/azure/virtual-machines/sizes/general-purpose/basv2-series |
@@ -338,13 +340,13 @@ The PROMPT.md criteria, each mapped to a tutorial step **and** an observable che
 | Terraform + azurerm | developer.hashicorp.com/terraform (CLI, backends/azurerm, state locking); registry.terraform.io/providers/hashicorp/azurerm (current 4.x version, `features` block, each resource used); learn.microsoft.com/azure/developer/terraform (state in Azure Storage) |
 | Pricing | Azure Retail Prices API + azure.microsoft.com/pricing pages |
 
-Facts already checked on 2026-12-05 (to be re-confirmed when the tutorial is written): P4 free tier is 5 users / 20 workspaces with no end date; Helix Core has been renamed P4 (2025.2 notes); Jenkins LTS 2.580.2 (28 Oct 2026), and Java 17 was dropped in the 2.555 LTS line; new VNets default to private subnets after 31 Mar 2026 (API 2025-07-01+); JIT requires Defender for Servers Plan 2; Standard_B2ats_v2 is Basv2 (AMD), 2 vCPU / 1 GiB.
+Step 0 results (2026-12-05), with sources, statuses and open items: [reference/verified-facts.md](reference/verified-facts.md). Open items marked ❓ there are confirmed in the phase named next to them.
 
 ---
 
 ## 10. Validation strategy (offline; I never deploy)
 
-Tools available locally (checked 2026-12-05): Azure CLI 2.91.0, Terraform 1.9.8 (older than current; upgrade or confirm that the pinned `required_version` matches), PowerShell 7, Python 3.13, Node, Git, ssh. Not installed: tflint, shellcheck, yamllint (fallbacks: `bash -n`, Python `yaml`/`json` parse if PyYAML is available, otherwise a node YAML parse; record any gap in VALIDATION.md).
+Tools available locally (checked 2026-12-05): Azure CLI 2.91.0, Terraform 1.9.8 (**older than the pinned 1.17**: must be upgraded before `terraform validate` can run), PowerShell 7, Python 3.13, Node, Git, ssh. Not installed: tflint, shellcheck, yamllint (fallbacks: `bash -n`, Python `yaml`/`json` parse if PyYAML is available, otherwise a node YAML parse; record any gap in VALIDATION.md).
 
 | Check | Command |
 |---|---|
@@ -373,12 +375,12 @@ Kubernetes, microservices, multi-region or replicas (P4 edge/commit servers are 
 Status legend: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocked (see notes). Update the **Progress log** at the bottom with each change.
 
 ### Step 0 — Re-verify facts (gate for everything else)
-- [ ] 0.1 Fetch the AZ-104 study guide; record the "skills as of" date, domains, weights, and objective text → `reference/az104-coverage.md` skeleton
-- [ ] 0.2 Confirm the P4 Server current GA version, apt repo, package name, configure script, and free-tier terms
-- [ ] 0.3 Confirm the Jenkins LTS version, Java requirement, and plugin IDs/versions (p4, configuration-as-code, job-dsl, workflow-aggregator, ssh-slaves, azure-keyvault, audit-trail)
-- [ ] 0.4 Confirm Basv2 availability in eastus2, Ubuntu 24.04 and Windows Server image URNs, current Terraform CLI and azurerm 4.x versions, and the azurerm resource for each Azure service (note any gaps needing `azapi`)
-- [ ] 0.5 Confirm default outbound access behavior, Bastion SKU capabilities, JIT/Defender requirement, Backup soft-delete behavior, KV/LAW soft delete
-- [ ] 0.6 Pull prices via the Retail Prices API → `reference/pricing-snapshot.json` (dated)
+- [x] 0.1 Fetch the AZ-104 study guide; record the "skills as of" date, domains, weights, and objective text → `reference/az104-coverage.md` skeleton (April 17, 2026 outline; 82 objectives)
+- [x] 0.2 Confirm the P4 Server current GA version, apt repo, package name, configure script, and free-tier terms (2026.2, `p4-server`, `configure-p4d.sh`; licensing of service/operator users still ❓ → phase 7)
+- [x] 0.3 Confirm the Jenkins LTS version, Java requirement, and plugin IDs/versions (p4, configuration-as-code, job-dsl, workflow-aggregator, ssh-slaves, azure-keyvault, audit-trail) (2.580.3, Java 21)
+- [~] 0.4 Confirm Basv2 availability in eastus2, Ubuntu 24.04 and Windows Server image URNs, current Terraform CLI and azurerm versions, and the azurerm resource for each Azure service (note any gaps needing `azapi`). Done: Terraform 1.17.3, azurerm 5.16.0 (5.x breaking changes recorded), Basv2 sizes priced in eastus2, resource names confirmed. **Left for Step 3:** image URNs (need docs or `az vm image list`) and encryption-at-host support on Basv2.
+- [x] 0.5 Confirm default outbound access behavior, Bastion SKU capabilities, JIT/Defender requirement, Backup soft-delete behavior, KV/LAW soft delete (auto-shutdown deallocation still ❓ → phase 5)
+- [x] 0.6 Pull prices via the Retail Prices API → `reference/pricing-snapshot.json` (dated), using `scripts/Update-PricingSnapshot.ps1`
 
 ### Step 1 — Repository skeleton and tooling
 - [ ] 1.1 Create the repository tree (`phases/`, `reference/`, `answers/`, lab folders), README course-map skeleton, PROGRESS.md template, .gitignore (`.terraform/`, `*.tfstate*`, `tfplan`), .tflint.hcl
@@ -410,9 +412,9 @@ Status legend: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blo
 
 ### Step 5 — Perforce configuration as code
 - [ ] 5.1 `cloud-init/p4.yaml` (disk mount by LUN, packages, users; no secrets)
-- [ ] 5.2 `install-p4d.sh` (idempotent; unicode + case decision; ssl; systemd; logging config; fail fast on missing prerequisites)
+- [ ] 5.2 `install-p4d.sh` (idempotent; non-Unicode, case-sensitive per C17; ssl; systemd; logging config; fail fast on missing prerequisites)
 - [ ] 5.3 Spec files + `seed-p4.sh` (depot, streams, users, groups, protections, typemap, triggers)
-- [ ] 5.4 Triggers (`check-submit.py`, `notify-jenkins.sh`)
+- [ ] 5.4 Triggers (`check-submit.py`: disallowed extensions, empty descriptions, case-only path collisions; `notify-jenkins.sh`)
 - [ ] 5.5 Backup/restore scripts + systemd timer; admin scripts (stale workspaces, license report, rotate svc password)
 - [ ] 5.6 `bash -n` / lint
 
@@ -461,3 +463,4 @@ Status legend: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blo
 | 2026-12-05 | — | PROMPT.md evaluated; SPEC.md created; initial fact checks recorded in §9. |
 | 2026-12-05 | — | IaC set to **Terraform** (azurerm) throughout: added §1.5 (requirement mapping, remote state, bootstrap, two stacks); updated the repo layout, validation, sources and build steps 0–4. |
 | 2026-12-05 | — | Tutorial is a multi-file repository (numbered `phases/` folders with lessons and exercises, `reference/`, `answers/`, `PROGRESS.md`), not one generated Markdown file. Dropped the `TUTORIAL.md` generator; added `Test-Docs.ps1`. |
+| 2026-12-05 | 0 | Facts verified → `reference/verified-facts.md`; AZ-104 skeleton → `reference/az104-coverage.md`; `scripts/Update-PricingSnapshot.ps1` + `reference/pricing-snapshot.json`. Changes from verification: azurerm 5.x (not 4.x), Terraform 1.17, P4 Server 2026.2 via `p4-server`, Jenkins 2.580.3, C17 revised to a non-Unicode, case-sensitive server, 1,000-file over-limit behavior confirmed. 0.4 partly left for Step 3. |

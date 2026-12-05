@@ -1,0 +1,775 @@
+{
+  "source": "https://prices.azure.com/api/retail/prices",
+  "apiVersion": "2023-01-01-preview",
+  "retrievedUtc": "2026-12-05T19:11:48Z",
+  "region": "eastus2",
+  "currency": "USD",
+  "note": "Retail pay-as-you-go list prices. Your agreement, credits, currency, or region can change the real price. Regenerate with scripts/Update-PricingSnapshot.ps1.",
+  "queries": [
+    {
+      "id": "vm-linux-b2als-v2",
+      "use": "core",
+      "purpose": "Linux VMs: P4 server, Jenkins controller, Linux agent (Standard_B2als_v2)",
+      "global": false,
+      "filter": "armRegionName eq 'eastus2' and serviceName eq 'Virtual Machines' and armSkuName eq 'Standard_B2als_v2' and skuName eq 'B2als v2' and productName eq 'Virtual Machines Basv2 Series' and priceType eq 'Consumption'",
+      "items": [
+        {
+          "productName": "Virtual Machines Basv2 Series",
+          "skuName": "B2als v2",
+          "meterName": "B2als v2",
+          "armSkuName": "Standard_B2als_v2",
+          "armRegionName": "eastus2",
+          "unitOfMeasure": "1 Hour",
+          "tierMinimumUnits": 0.0,
+          "retailPrice": 0.0376,
+          "effectiveStartDate": "2023-09-01T00:00:00Z",
+          "meterId": "9df530e3-699a-5ef6-8bf9-845c95f8f077"
+        }
+      ]
+    },
+    {
+      "id": "vm-linux-b2ats-v2",
+      "use": "alternative",
+      "purpose": "Smaller Linux agent option (Standard_B2ats_v2, 1 GiB)",
+      "global": false,
+      "filter": "armRegionName eq 'eastus2' and serviceName eq 'Virtual Machines' and armSkuName eq 'Standard_B2ats_v2' and skuName eq 'B2ats v2' and productName eq 'Virtual Machines Basv2 Series' and priceType eq 'Consumption'",
+      "items": [
+        {
+          "productName": "Virtual Machines Basv2 Series",
+          "skuName": "B2ats v2",
+          "meterName": "B2ats v2",
+          "armSkuName": "Standard_B2ats_v2",
+          "armRegionName": "eastus2",
+          "unitOfMeasure": "1 Hour",
+          "tierMinimumUnits": 0.0,
+          "retailPrice": 0.0094,
+          "effectiveStartDate": "2023-09-01T00:00:00Z",
+          "meterId": "4641c79b-979c-5c5a-a9d2-ffc4a86b29db"
+        }
+      ]
+    },
+    {
+      "id": "vm-windows-b2as-v2",
+      "use": "optional",
+      "purpose": "Windows build agent (Standard_B2as_v2), includes the Windows license",
+      "global": false,
+      "filter": "armRegionName eq 'eastus2' and serviceName eq 'Virtual Machines' and armSkuName eq 'Standard_B2as_v2' and skuName eq 'B2as v2' and productName eq 'Virtual Machines Basv2 Series Windows' and priceType eq 'Consumption'",
+      "items": [
+        {
+          "productName": "Virtual Machines Basv2 Series Windows",
+          "skuName": "B2as v2",
+          "meterName": "B2as v2",
+          "armSkuName": "Standard_B2as_v2",
+          "armRegionName": "eastus2",
+          "unitOfMeasure": "1 Hour",
+          "tierMinimumUnits": 0.0,
+          "retailPrice": 0.0844,
+          "effectiveStartDate": "2023-09-01T00:00:00Z",
+          "meterId": "56c897aa-45e1-5efe-89bc-f6808743c665"
+        }
+      ]
+    },
+    {
+      "id": "disk-ssd-e4",
+      "use": "core",
+      "purpose": "Standard SSD 32 GiB (E4): Linux OS disks and the P4 data disk",
+      "global": false,
+      "filter": "armRegionName eq 'eastus2' and serviceName eq 'Storage' and productName eq 'Standard SSD Managed Disks' and skuName eq 'E4 LRS' and priceType eq 'Consumption'",
+      "items": [
+        {
+          "productName": "Standard SSD Managed Disks",
+          "skuName": "E4 LRS",
+          "meterName": "E4 LRS Disk",
+          "armSkuName": "",
+          "armRegionName": "eastus2",
+          "unitOfMeasure": "1/Month",
+          "tierMinimumUnits": 0.0,
+          "retailPrice": 2.4,
+          "effectiveStartDate": "2019-01-01T00:00:00Z",
+          "meterId": "8c48b19a-c815-401e-b675-a94b6053b296"
+        },
+        {
+          "productName": "Standard SSD Managed Disks",
+          "skuName": "E4 LRS",
+          "meterName": "E4 LRS Disk Mount",
+          "armSkuName": "",
+          "armRegionName": "eastus2",
+          "unitOfMeasure": "1/Month",
+          "tierMinimumUnits": 0.0,
+          "retailPrice": 0.26,
+          "effectiveStartDate": "2021-07-01T00:00:00Z",
+          "meterId": "cffb7e3e-d2ea-556e-84fc-c8f53c88cb00"
+        },
+        {
+          "productName": "Standard SSD Managed Disks",
+          "skuName": "E4 LRS",
+          "meterName": "E4 LRS Disk Operations",
+          "armSkuName": "",
+          "armRegionName": "eastus2",
+          "unitOfMeasure": "10K",
+          "tierMinimumUnits": 0.0,
+          "retailPrice": 0.002,
+          "effectiveStartDate": "2018-11-01T00:00:00Z",
+          "meterId": "ce957933-8287-4f8b-83ee-53a5cbe056d9"
+        }
+      ]
+    },
+    {
+      "id": "disk-ssd-e10",
+      "use": "optional",
+      "purpose": "Standard SSD 128 GiB (E10): Windows agent OS disk",
+      "global": false,
+      "filter": "armRegionName eq 'eastus2' and serviceName eq 'Storage' and productName eq 'Standard SSD Managed Disks' and skuName eq 'E10 LRS' and priceType eq 'Consumption'",
+      "items": [
+        {
+          "productName": "Standard SSD Managed Disks",
+          "skuName": "E10 LRS",
+          "meterName": "E10 LRS Disk",
+          "armSkuName": "",
+          "armRegionName": "eastus2",
+          "unitOfMeasure": "1/Month",
+          "tierMinimumUnits": 0.0,
+          "retailPrice": 9.6,
+          "effectiveStartDate": "2018-11-01T00:00:00Z",
+          "meterId": "9a08b750-3a9b-450f-ab79-a01dbfaf3026"
+        },
+        {
+          "productName": "Standard SSD Managed Disks",
+          "skuName": "E10 LRS",
+          "meterName": "E10 LRS Disk Mount",
+          "armSkuName": "",
+          "armRegionName": "eastus2",
+          "unitOfMeasure": "1/Month",
+          "tierMinimumUnits": 0.0,
+          "retailPrice": 0.91,
+          "effectiveStartDate": "2021-07-01T00:00:00Z",
+          "meterId": "ce84be66-a856-540c-ba50-4e28da02c94d"
+        },
+        {
+          "productName": "Standard SSD Managed Disks",
+          "skuName": "E10 LRS",
+          "meterName": "E10 LRS Disk Operations",
+          "armSkuName": "",
+          "armRegionName": "eastus2",
+          "unitOfMeasure": "10K",
+          "tierMinimumUnits": 0.0,
+          "retailPrice": 0.002,
+          "effectiveStartDate": "2018-11-01T00:00:00Z",
+          "meterId": "ce957933-8287-4f8b-83ee-53a5cbe056d9"
+        }
+      ]
+    },
+    {
+      "id": "disk-snapshot",
+      "use": "core",
+      "purpose": "Managed disk incremental snapshots (backup exercise)",
+      "global": false,
+      "filter": "armRegionName eq 'eastus2' and serviceName eq 'Storage' and productName eq 'Standard SSD Managed Disks' and skuName eq 'Snapshots LRS' and priceType eq 'Consumption'",
+      "items": [
+        {
+          "productName": "Standard SSD Managed Disks",
+          "skuName": "Snapshots LRS",
+          "meterName": "Snapshots LRS Snapshots",
+          "armSkuName": "",
+          "armRegionName": "eastus2",
+          "unitOfMeasure": "1 GB/Month",
+          "tierMinimumUnits": 0.0,
+          "retailPrice": 0.12,
+          "effectiveStartDate": "2018-11-01T00:00:00Z",
+          "meterId": "28568411-cb6e-40de-9568-7b3572fb6c72"
+        }
+      ]
+    },
+    {
+      "id": "public-ip-standard",
+      "use": "core",
+      "purpose": "Standard static public IPv4, one per VM (inbound allowlist + explicit outbound)",
+      "global": false,
+      "filter": "armRegionName eq 'eastus2' and serviceName eq 'Virtual Network' and productName eq 'IP Addresses' and meterName eq 'Standard IPv4 Static Public IP' and priceType eq 'Consumption'",
+      "items": [
+        {
+          "productName": "IP Addresses",
+          "skuName": "Standard",
+          "meterName": "Standard IPv4 Static Public IP",
+          "armSkuName": "",
+          "armRegionName": "eastus2",
+          "unitOfMeasure": "1 Hour",
+          "tierMinimumUnits": 0.0,
+          "retailPrice": 0.005,
+          "effectiveStartDate": "2018-06-01T00:00:00Z",
+          "meterId": "9c150bf9-2bad-430e-a53c-c213804f49ef"
+        }
+      ]
+    },
+    {
+      "id": "blob-hot-lrs",
+      "use": "persist",
+      "purpose": "Blob storage Hot LRS: backups, artifacts, build metadata, Terraform state",
+      "global": false,
+      "filter": "armRegionName eq 'eastus2' and serviceName eq 'Storage' and productName eq 'General Block Blob v2' and skuName eq 'Hot LRS' and priceType eq 'Consumption'",
+      "items": [
+        {
+          "productName": "General Block Blob v2",
+          "skuName": "Hot LRS",
+          "meterName": "All Other Operations",
+          "armSkuName": "",
+          "armRegionName": "eastus2",
+          "unitOfMeasure": "10K",
+          "tierMinimumUnits": 0.0,
+          "retailPrice": 0.004,
+          "effectiveStartDate": "2017-10-01T00:00:00Z",
+          "meterId": "d80790e5-eec3-42e4-a16c-2c8a4037c7dc"
+        },
+        {
+          "productName": "General Block Blob v2",
+          "skuName": "Hot LRS",
+          "meterName": "Hot LRS Blob Inventory",
+          "armSkuName": "",
+          "armRegionName": "eastus2",
+          "unitOfMeasure": "1M",
+          "tierMinimumUnits": 0.0,
+          "retailPrice": 0.0025,
+          "effectiveStartDate": "2021-10-01T00:00:00Z",
+          "meterId": "2fdd619c-1ebb-5198-973d-4e719863e197"
+        },
+        {
+          "productName": "General Block Blob v2",
+          "skuName": "Hot LRS",
+          "meterName": "Hot LRS Data Stored",
+          "armSkuName": "",
+          "armRegionName": "eastus2",
+          "unitOfMeasure": "1 GB/Month",
+          "tierMinimumUnits": 0.0,
+          "retailPrice": 0.0184,
+          "effectiveStartDate": "2017-02-03T00:00:00Z",
+          "meterId": "10b97fb2-5db4-4ad2-a4e0-69b858d6b52d"
+        },
+        {
+          "productName": "General Block Blob v2",
+          "skuName": "Hot LRS",
+          "meterName": "Hot LRS Data Stored",
+          "armSkuName": "",
+          "armRegionName": "eastus2",
+          "unitOfMeasure": "1 GB/Month",
+          "tierMinimumUnits": 51200.0,
+          "retailPrice": 0.017664,
+          "effectiveStartDate": "2017-02-03T00:00:00Z",
+          "meterId": "10b97fb2-5db4-4ad2-a4e0-69b858d6b52d"
+        },
+        {
+          "productName": "General Block Blob v2",
+          "skuName": "Hot LRS",
+          "meterName": "Hot LRS Data Stored",
+          "armSkuName": "",
+          "armRegionName": "eastus2",
+          "unitOfMeasure": "1 GB/Month",
+          "tierMinimumUnits": 512000.0,
+          "retailPrice": 0.016928,
+          "effectiveStartDate": "2017-02-03T00:00:00Z",
+          "meterId": "10b97fb2-5db4-4ad2-a4e0-69b858d6b52d"
+        },
+        {
+          "productName": "General Block Blob v2",
+          "skuName": "Hot LRS",
+          "meterName": "Hot LRS Write Operations",
+          "armSkuName": "",
+          "armRegionName": "eastus2",
+          "unitOfMeasure": "10K",
+          "tierMinimumUnits": 0.0,
+          "retailPrice": 0.05,
+          "effectiveStartDate": "2016-05-09T00:00:00Z",
+          "meterId": "3d7aa86c-0e9d-4139-b59f-cc5bad92b873"
+        },
+        {
+          "productName": "General Block Blob v2",
+          "skuName": "Hot LRS",
+          "meterName": "Hot Read Operations",
+          "armSkuName": "",
+          "armRegionName": "eastus2",
+          "unitOfMeasure": "10K",
+          "tierMinimumUnits": 0.0,
+          "retailPrice": 0.004,
+          "effectiveStartDate": "2016-05-09T00:00:00Z",
+          "meterId": "c12cb4fa-c6cf-4972-98c0-eb65115d669d"
+        },
+        {
+          "productName": "General Block Blob v2",
+          "skuName": "Hot LRS",
+          "meterName": "Index Tags",
+          "armSkuName": "",
+          "armRegionName": "eastus2",
+          "unitOfMeasure": "10K/Month",
+          "tierMinimumUnits": 0.0,
+          "retailPrice": 0.03,
+          "effectiveStartDate": "2021-02-01T00:00:00Z",
+          "meterId": "67126041-a567-4a99-8714-dd45b39bf696"
+        },
+        {
+          "productName": "General Block Blob v2",
+          "skuName": "Hot LRS",
+          "meterName": "LRS List and Create Container Operations",
+          "armSkuName": "",
+          "armRegionName": "eastus2",
+          "unitOfMeasure": "10K",
+          "tierMinimumUnits": 0.0,
+          "retailPrice": 0.05,
+          "effectiveStartDate": "2016-05-09T00:00:00Z",
+          "meterId": "3d7aa86c-0e9d-4139-b59f-cc5bad92b873"
+        }
+      ]
+    },
+    {
+      "id": "key-vault-standard",
+      "use": "core",
+      "purpose": "Key Vault Standard: secret operations",
+      "global": false,
+      "filter": "armRegionName eq 'eastus2' and serviceName eq 'Key Vault' and productName eq 'Key Vault' and skuName eq 'Standard' and priceType eq 'Consumption'",
+      "items": [
+        {
+          "productName": "Key Vault",
+          "skuName": "Standard",
+          "meterName": "Advanced Key Operations",
+          "armSkuName": "",
+          "armRegionName": "eastus2",
+          "unitOfMeasure": "10K",
+          "tierMinimumUnits": 0.0,
+          "retailPrice": 0.15,
+          "effectiveStartDate": "2017-07-01T00:00:00Z",
+          "meterId": "0e2483c4-e549-4bdf-9f33-82fdfe3abb54"
+        },
+        {
+          "productName": "Key Vault",
+          "skuName": "Standard",
+          "meterName": "Automated Key Rotation",
+          "armSkuName": "",
+          "armRegionName": "eastus2",
+          "unitOfMeasure": "1 Rotation",
+          "tierMinimumUnits": 0.0,
+          "retailPrice": 1.0,
+          "effectiveStartDate": "2022-03-01T00:00:00Z",
+          "meterId": "261a6c52-0fff-5c82-b70b-ae58bf6791f3"
+        },
+        {
+          "productName": "Key Vault",
+          "skuName": "Standard",
+          "meterName": "Certificate Renewal Request",
+          "armSkuName": "",
+          "armRegionName": "eastus2",
+          "unitOfMeasure": "1",
+          "tierMinimumUnits": 0.0,
+          "retailPrice": 3.0,
+          "effectiveStartDate": "2016-12-01T00:00:00Z",
+          "meterId": "ff92c14c-af83-412e-9144-a2542dfe0b4f"
+        },
+        {
+          "productName": "Key Vault",
+          "skuName": "Standard",
+          "meterName": "Operations",
+          "armSkuName": "",
+          "armRegionName": "eastus2",
+          "unitOfMeasure": "10K",
+          "tierMinimumUnits": 0.0,
+          "retailPrice": 0.03,
+          "effectiveStartDate": "2015-08-01T00:00:00Z",
+          "meterId": "0f824807-2376-435c-95c9-f992b67a07b0"
+        },
+        {
+          "productName": "Key Vault",
+          "skuName": "Standard",
+          "meterName": "Secret Renewal",
+          "armSkuName": "",
+          "armRegionName": "eastus2",
+          "unitOfMeasure": "1",
+          "tierMinimumUnits": 0.0,
+          "retailPrice": 1.0,
+          "effectiveStartDate": "2017-06-01T00:00:00Z",
+          "meterId": "8d3c122a-bf1e-5a00-8e56-f7b77d7192c6"
+        }
+      ]
+    },
+    {
+      "id": "private-dns-zone",
+      "use": "core",
+      "purpose": "Azure Private DNS zone and queries (global meter, billing zone 1)",
+      "global": true,
+      "filter": "serviceName eq 'Azure DNS' and skuName eq 'Private' and armRegionName eq 'Zone 1' and priceType eq 'Consumption'",
+      "items": [
+        {
+          "productName": "Azure DNS",
+          "skuName": "Private",
+          "meterName": "Private Queries",
+          "armSkuName": "",
+          "armRegionName": "Zone 1",
+          "unitOfMeasure": "1M",
+          "tierMinimumUnits": 0.0,
+          "retailPrice": 0.4,
+          "effectiveStartDate": "2019-12-01T00:00:00Z",
+          "meterId": "46cff9cb-4b15-4af0-bf41-25143827fef8"
+        },
+        {
+          "productName": "Azure DNS",
+          "skuName": "Private",
+          "meterName": "Private Zone",
+          "armSkuName": "",
+          "armRegionName": "Zone 1",
+          "unitOfMeasure": "1",
+          "tierMinimumUnits": 0.0,
+          "retailPrice": 0.5,
+          "effectiveStartDate": "2019-12-01T00:00:00Z",
+          "meterId": "0b608a26-f611-4232-8192-ce81b6b57194"
+        },
+        {
+          "productName": "Azure DNS",
+          "skuName": "Private",
+          "meterName": "Private Zone",
+          "armSkuName": "",
+          "armRegionName": "Zone 1",
+          "unitOfMeasure": "1",
+          "tierMinimumUnits": 25.0,
+          "retailPrice": 0.1,
+          "effectiveStartDate": "2019-12-01T00:00:00Z",
+          "meterId": "0b608a26-f611-4232-8192-ce81b6b57194"
+        }
+      ]
+    },
+    {
+      "id": "log-analytics",
+      "use": "core",
+      "purpose": "Log Analytics: Analytics Logs ingestion and retention",
+      "global": false,
+      "filter": "armRegionName eq 'eastus2' and serviceName eq 'Log Analytics' and skuName eq 'Analytics Logs' and priceType eq 'Consumption'",
+      "items": [
+        {
+          "productName": "Log Analytics",
+          "skuName": "Analytics Logs",
+          "meterName": "Analytics Logs Data Analyzed",
+          "armSkuName": "",
+          "armRegionName": "eastus2",
+          "unitOfMeasure": "1 GB",
+          "tierMinimumUnits": 0.0,
+          "retailPrice": 2.3,
+          "effectiveStartDate": "2016-10-01T00:00:00Z",
+          "meterId": "8c945adb-3f9a-40d1-a661-efc36fa4a3e0"
+        },
+        {
+          "productName": "Log Analytics",
+          "skuName": "Analytics Logs",
+          "meterName": "Analytics Logs Data Ingestion",
+          "armSkuName": "",
+          "armRegionName": "eastus2",
+          "unitOfMeasure": "1 GB",
+          "tierMinimumUnits": 0.0,
+          "retailPrice": 0.0,
+          "effectiveStartDate": "2018-02-01T00:00:00Z",
+          "meterId": "ec00a25a-ab14-4b7b-a94f-66581f123295"
+        },
+        {
+          "productName": "Log Analytics",
+          "skuName": "Analytics Logs",
+          "meterName": "Analytics Logs Data Ingestion",
+          "armSkuName": "",
+          "armRegionName": "eastus2",
+          "unitOfMeasure": "1 GB",
+          "tierMinimumUnits": 5.0,
+          "retailPrice": 2.76,
+          "effectiveStartDate": "2018-02-01T00:00:00Z",
+          "meterId": "ec00a25a-ab14-4b7b-a94f-66581f123295"
+        },
+        {
+          "productName": "Log Analytics",
+          "skuName": "Analytics Logs",
+          "meterName": "Analytics Logs Data Retention",
+          "armSkuName": "",
+          "armRegionName": "eastus2",
+          "unitOfMeasure": "1 GB/Month",
+          "tierMinimumUnits": 0.0,
+          "retailPrice": 0.12,
+          "effectiveStartDate": "2018-02-01T00:00:00Z",
+          "meterId": "cbdc2b70-dd7e-4840-bb94-e314bfa53828"
+        }
+      ]
+    },
+    {
+      "id": "egress-internet",
+      "use": "core",
+      "purpose": "Internet egress (artifact downloads to the workstation)",
+      "global": false,
+      "filter": "armRegionName eq 'eastus2' and serviceName eq 'Bandwidth' and productName eq 'Bandwidth - Routing Preference: Internet' and meterName eq 'Standard Data Transfer Out' and priceType eq 'Consumption'",
+      "items": [
+        {
+          "productName": "Bandwidth - Routing Preference: Internet",
+          "skuName": "Standard",
+          "meterName": "Standard Data Transfer Out",
+          "armSkuName": "",
+          "armRegionName": "eastus2",
+          "unitOfMeasure": "1 GB",
+          "tierMinimumUnits": 0.0,
+          "retailPrice": 0.0,
+          "effectiveStartDate": "2022-03-01T00:00:00Z",
+          "meterId": "6bd64e8e-5cb9-49d3-893d-800c9b28dca3"
+        },
+        {
+          "productName": "Bandwidth - Routing Preference: Internet",
+          "skuName": "Standard",
+          "meterName": "Standard Data Transfer Out",
+          "armSkuName": "",
+          "armRegionName": "eastus2",
+          "unitOfMeasure": "1 GB",
+          "tierMinimumUnits": 100.0,
+          "retailPrice": 0.08,
+          "effectiveStartDate": "2022-03-01T00:00:00Z",
+          "meterId": "6bd64e8e-5cb9-49d3-893d-800c9b28dca3"
+        },
+        {
+          "productName": "Bandwidth - Routing Preference: Internet",
+          "skuName": "Standard",
+          "meterName": "Standard Data Transfer Out",
+          "armSkuName": "",
+          "armRegionName": "eastus2",
+          "unitOfMeasure": "1 GB",
+          "tierMinimumUnits": 10100.0,
+          "retailPrice": 0.065,
+          "effectiveStartDate": "2022-03-01T00:00:00Z",
+          "meterId": "6bd64e8e-5cb9-49d3-893d-800c9b28dca3"
+        },
+        {
+          "productName": "Bandwidth - Routing Preference: Internet",
+          "skuName": "Standard",
+          "meterName": "Standard Data Transfer Out",
+          "armSkuName": "",
+          "armRegionName": "eastus2",
+          "unitOfMeasure": "1 GB",
+          "tierMinimumUnits": 50100.0,
+          "retailPrice": 0.06,
+          "effectiveStartDate": "2022-03-01T00:00:00Z",
+          "meterId": "6bd64e8e-5cb9-49d3-893d-800c9b28dca3"
+        },
+        {
+          "productName": "Bandwidth - Routing Preference: Internet",
+          "skuName": "Standard",
+          "meterName": "Standard Data Transfer Out",
+          "armSkuName": "",
+          "armRegionName": "eastus2",
+          "unitOfMeasure": "1 GB",
+          "tierMinimumUnits": 150100.0,
+          "retailPrice": 0.04,
+          "effectiveStartDate": "2022-03-01T00:00:00Z",
+          "meterId": "6bd64e8e-5cb9-49d3-893d-800c9b28dca3"
+        }
+      ]
+    },
+    {
+      "id": "bastion",
+      "use": "optional",
+      "purpose": "Azure Bastion gateway hours (comparison; Developer SKU has no hourly charge)",
+      "global": false,
+      "filter": "armRegionName eq 'eastus2' and serviceName eq 'Azure Bastion' and priceType eq 'Consumption' and (meterName eq 'Basic Gateway' or meterName eq 'Standard Gateway' or meterName eq 'Premium Gateway')",
+      "items": [
+        {
+          "productName": "Azure Bastion",
+          "skuName": "Basic",
+          "meterName": "Basic Gateway",
+          "armSkuName": "",
+          "armRegionName": "eastus2",
+          "unitOfMeasure": "1 Hour",
+          "tierMinimumUnits": 0.0,
+          "retailPrice": 0.19,
+          "effectiveStartDate": "2020-01-01T00:00:00Z",
+          "meterId": "c6d29001-2ec1-43ce-8ec8-8c753399ff6c"
+        },
+        {
+          "productName": "Azure Bastion",
+          "skuName": "Premium",
+          "meterName": "Premium Gateway",
+          "armSkuName": "Premium",
+          "armRegionName": "eastus2",
+          "unitOfMeasure": "1 Hour",
+          "tierMinimumUnits": 0.0,
+          "retailPrice": 0.45,
+          "effectiveStartDate": "2024-12-01T00:00:00Z",
+          "meterId": "d3f1067b-398e-554b-b551-5a2e03dcac92"
+        },
+        {
+          "productName": "Azure Bastion",
+          "skuName": "Standard",
+          "meterName": "Standard Gateway",
+          "armSkuName": "",
+          "armRegionName": "eastus2",
+          "unitOfMeasure": "1 Hour",
+          "tierMinimumUnits": 0.0,
+          "retailPrice": 0.29,
+          "effectiveStartDate": "2021-07-01T00:00:00Z",
+          "meterId": "4836590f-078a-5184-b23a-63ad1c7979cc"
+        }
+      ]
+    },
+    {
+      "id": "vpn-gateway",
+      "use": "comparison",
+      "purpose": "Point-to-site VPN gateway (access-option comparison only)",
+      "global": false,
+      "filter": "armRegionName eq 'eastus2' and serviceName eq 'VPN Gateway' and priceType eq 'Consumption' and (skuName eq 'Basic' or skuName eq 'VpnGw1')",
+      "items": [
+        {
+          "productName": "VPN Gateway",
+          "skuName": "Basic",
+          "meterName": "Basic Gateway",
+          "armSkuName": "",
+          "armRegionName": "eastus2",
+          "unitOfMeasure": "1 Hour",
+          "tierMinimumUnits": 0.0,
+          "retailPrice": 0.036,
+          "effectiveStartDate": "2014-08-01T00:00:00Z",
+          "meterId": "c90286c8-adf0-438e-a257-4468387df385"
+        },
+        {
+          "productName": "VPN Gateway",
+          "skuName": "VpnGw1",
+          "meterName": "P2S Connection",
+          "armSkuName": "",
+          "armRegionName": "eastus2",
+          "unitOfMeasure": "1 Hour",
+          "tierMinimumUnits": 0.0,
+          "retailPrice": 0.01,
+          "effectiveStartDate": "2017-06-01T00:00:00Z",
+          "meterId": "7b735a32-e8c2-4db1-83bb-7f90bd8a168c"
+        },
+        {
+          "productName": "VPN Gateway",
+          "skuName": "Basic",
+          "meterName": "P2S Connection",
+          "armSkuName": "",
+          "armRegionName": "eastus2",
+          "unitOfMeasure": "1 Hour",
+          "tierMinimumUnits": 0.0,
+          "retailPrice": 0.01,
+          "effectiveStartDate": "2017-06-01T00:00:00Z",
+          "meterId": "7b735a32-e8c2-4db1-83bb-7f90bd8a168c"
+        },
+        {
+          "productName": "VPN Gateway",
+          "skuName": "VpnGw1",
+          "meterName": "S2S Connection",
+          "armSkuName": "",
+          "armRegionName": "eastus2",
+          "unitOfMeasure": "1 Hour",
+          "tierMinimumUnits": 0.0,
+          "retailPrice": 0.015,
+          "effectiveStartDate": "2017-06-01T00:00:00Z",
+          "meterId": "816ba1c2-08c7-4e91-9c72-318058b1a670"
+        },
+        {
+          "productName": "VPN Gateway",
+          "skuName": "Basic",
+          "meterName": "S2S Connection",
+          "armSkuName": "",
+          "armRegionName": "eastus2",
+          "unitOfMeasure": "1 Hour",
+          "tierMinimumUnits": 0.0,
+          "retailPrice": 0.015,
+          "effectiveStartDate": "2017-06-01T00:00:00Z",
+          "meterId": "816ba1c2-08c7-4e91-9c72-318058b1a670"
+        },
+        {
+          "productName": "VPN Gateway",
+          "skuName": "VpnGw1",
+          "meterName": "VpnGw1",
+          "armSkuName": "",
+          "armRegionName": "eastus2",
+          "unitOfMeasure": "1 Hour",
+          "tierMinimumUnits": 0.0,
+          "retailPrice": 0.19,
+          "effectiveStartDate": "2025-02-01T00:00:00Z",
+          "meterId": "431b835b-2538-4faa-8763-8202f3fdbbb4"
+        }
+      ]
+    },
+    {
+      "id": "defender-servers-p2",
+      "use": "optional",
+      "purpose": "Defender for Servers Plan 2 (required for just-in-time VM access)",
+      "global": false,
+      "filter": "armRegionName eq 'eastus2' and productName eq 'Microsoft Defender for Servers' and skuName eq 'Standard P2' and priceType eq 'Consumption'",
+      "items": [
+        {
+          "productName": "Microsoft Defender for Servers",
+          "skuName": "Standard P2",
+          "meterName": "Standard P2 Node",
+          "armSkuName": "",
+          "armRegionName": "eastus2",
+          "unitOfMeasure": "1/Hour",
+          "tierMinimumUnits": 0.0,
+          "retailPrice": 0.02,
+          "effectiveStartDate": "2018-06-01T00:00:00Z",
+          "meterId": "0fad698c-40bf-4ee1-a096-565fc6f0cddd"
+        },
+        {
+          "productName": "Microsoft Defender for Servers",
+          "skuName": "Standard P2",
+          "meterName": "Standard P2 Node - MDATP Benefit",
+          "armSkuName": "",
+          "armRegionName": "eastus2",
+          "unitOfMeasure": "1/Hour",
+          "tierMinimumUnits": 0.0,
+          "retailPrice": 0.0137,
+          "effectiveStartDate": "2020-04-01T00:00:00Z",
+          "meterId": "b96ca4ac-2a49-4850-9757-cc4f1da384f5"
+        }
+      ]
+    },
+    {
+      "id": "backup-vm",
+      "use": "optional",
+      "purpose": "Azure Backup protected instance for a VM (optional exercise)",
+      "global": false,
+      "filter": "armRegionName eq 'eastus2' and serviceName eq 'Backup' and meterName eq 'Azure VM Protected Instance' and priceType eq 'Consumption'",
+      "items": [
+        {
+          "productName": "Backup",
+          "skuName": "Azure VM",
+          "meterName": "Azure VM Protected Instance",
+          "armSkuName": "Azure VM",
+          "armRegionName": "eastus2",
+          "unitOfMeasure": "1/Month",
+          "tierMinimumUnits": 0.0,
+          "retailPrice": 10.0,
+          "effectiveStartDate": "2015-04-01T00:00:00Z",
+          "meterId": "d3819d29-6f7f-5a8a-b922-fa33e3e8098c"
+        }
+      ]
+    },
+    {
+      "id": "vnet-peering",
+      "use": "optional",
+      "purpose": "VNet peering data transfer (optional peering exercise)",
+      "global": false,
+      "filter": "armRegionName eq 'eastus2' and serviceName eq 'Virtual Network' and contains(productName, 'Peering') and priceType eq 'Consumption'",
+      "items": [
+        {
+          "productName": "Global Virtual Network Peering",
+          "skuName": "Inter-Region",
+          "meterName": "Inter-Region Egress",
+          "armSkuName": "",
+          "armRegionName": "eastus2",
+          "unitOfMeasure": "1 GB",
+          "tierMinimumUnits": 0.0,
+          "retailPrice": 0.035,
+          "effectiveStartDate": "2018-06-01T00:00:00Z",
+          "meterId": "6e7b8c6a-46af-441d-b6e3-49e5f7424f75"
+        },
+        {
+          "productName": "Global Virtual Network Peering",
+          "skuName": "Inter-Region",
+          "meterName": "Inter-Region Ingress",
+          "armSkuName": "",
+          "armRegionName": "eastus2",
+          "unitOfMeasure": "1 GB",
+          "tierMinimumUnits": 0.0,
+          "retailPrice": 0.035,
+          "effectiveStartDate": "2018-06-01T00:00:00Z",
+          "meterId": "a0267d01-4ed0-4864-8c7f-8b5f57af50e6"
+        }
+      ]
+    }
+  ]
+}

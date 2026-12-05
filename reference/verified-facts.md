@@ -1,0 +1,164 @@
+# Verified facts
+
+Every version, limit, price and service behavior this tutorial relies on, with the source it came from and the date it was checked. Lessons link here instead of repeating these numbers.
+
+**Last verified:** 2026-12-05. Things change: re-check any fact older than a month before you rely on it, and re-run [`scripts/Update-PricingSnapshot.ps1`](../scripts/Update-PricingSnapshot.ps1) before trusting the prices.
+
+Legend: ✅ confirmed from an official source · ⚠️ confirmed, but with a caveat that changes the design · ❓ not confirmed yet (and where it gets confirmed)
+
+---
+
+## Tooling versions
+
+| Item | Value | Source | Status |
+|---|---|---|---|
+| Terraform CLI | **1.17.3** is current. Pin `required_version = "~> 1.17"`. | [checkpoint-api.hashicorp.com/v1/check/terraform](https://checkpoint-api.hashicorp.com/v1/check/terraform) | ✅ |
+| azurerm provider | **5.16.0** (published 2026-12-03). Pin `version = "~> 5.16"`. | [registry.terraform.io/providers/hashicorp/azurerm](https://registry.terraform.io/providers/hashicorp/azurerm/latest) | ⚠️ 5.x, not 4.x. See [azurerm 5.x notes](#azurerm-5x-changes-that-affect-this-lab). |
+| random provider | 3.9.1 | [registry.terraform.io/providers/hashicorp/random](https://registry.terraform.io/providers/hashicorp/random/latest) | ✅ |
+| azapi provider | 2.14.0 (used only if azurerm lacks a resource) | [registry.terraform.io/providers/azure/azapi](https://registry.terraform.io/providers/azure/azapi/latest) | ✅ |
+| tflint | v0.66.0, with tflint-ruleset-azurerm v0.33.0 | [GitHub releases: tflint](https://github.com/terraform-linters/tflint/releases), [tflint-ruleset-azurerm](https://github.com/terraform-linters/tflint-ruleset-azurerm/releases) | ✅ |
+| Azure CLI | 2.91.0 or later (the version on the author's workstation) | `az version` | ✅ |
+
+### azurerm 5.x changes that affect this lab
+
+Source: [5.0 upgrade guide at tag v5.16.0](https://github.com/hashicorp/terraform-provider-azurerm/blob/v5.16.0/website/docs/guides/5.0-upgrade-guide.html.markdown) and the resource docs at the same tag.
+
+- **Resource provider registration:** `resource_provider_registrations` now defaults to `none`. The provider block lists only what the lab needs in `resource_providers_to_register`.
+- **`features {}`:** `enhanced_validation` moved inside it. The lab sets `key_vault.purge_soft_delete_on_destroy = true`, `log_analytics_workspace.permanently_delete_on_destroy = true` and `resource_group.prevent_deletion_if_contains_resources = true` explicitly ([features-block guide](https://github.com/hashicorp/terraform-provider-azurerm/blob/main/website/docs/guides/features-block.html.markdown)).
+- **`azurerm_subnet`:** `default_outbound_access_enabled` still **defaults to `true`**, so the lab must set it to `false` explicitly. `service_endpoints` became a `service_endpoint` block.
+- **`azurerm_key_vault`:** `rbac_authorization_enabled` is now required (it replaces `enable_rbac_authorization`).
+- **`azurerm_storage_container`:** takes `storage_account_id`, not `storage_account_name`.
+- **`azurerm_storage_account`:** `allow_nested_items_to_be_public` now defaults to `false`, and TLS 1.0/1.1 aren't accepted.
+- **`azurerm_monitor_diagnostic_setting`:** `metric` blocks became `enabled_metric`, and `retention_policy` is gone.
+- **Private DNS:** record resources and `azurerm_private_dns_zone_virtual_network_link` take `private_dns_zone_id` instead of zone name plus resource group.
+- These resources exist in 5.16.0 with the names the spec uses: `azurerm_consumption_budget_resource_group` (takes `resource_group_id`), `azurerm_dev_test_global_vm_shutdown_schedule`, `azurerm_monitor_data_collection_rule(_association)`, `azurerm_linux_virtual_machine`, `azurerm_windows_virtual_machine`, `azurerm_management_lock`, `azurerm_resource_group_policy_assignment`, `azurerm_storage_management_policy`, `azurerm_role_assignment`.
+- The `main` branch already has a 6.0 upgrade guide. Don't follow `main` docs: use the docs for the pinned tag.
+
+### Terraform remote state
+
+| Fact | Source | Status |
+|---|---|---|
+| The `azurerm` backend authenticates to the state blob with Entra ID when `use_azuread_auth = true` (or `ARM_USE_AZUREAD`). It also needs `storage_account_name`, `container_name` and `key`. | [Terraform azurerm backend](https://developer.hashicorp.com/terraform/language/backend/azurerm) | ✅ |
+| The backend supports state locking "with Azure Blob Storage native capabilities". | same | ✅ The page doesn't name the mechanism. The tutorial says "blob lease" only after checking a lease on the live state blob in phase 1. |
+
+---
+
+## P4 Server (formerly Helix Core)
+
+| Fact | Value | Source | Status |
+|---|---|---|---|
+| Free tier | Free for **up to 5 users and 20 workspaces**, with no end date, no feature limits and no storage limit. | [perforce.com free version](https://www.perforce.com/products/helix-core/free-version-control), [pricing](https://www.perforce.com/resources/vcs/helix-core-pricing) | ✅ |
+| Over the limit | The server keeps working but is "limited to no more than 1,000 files across the entire system". | [pricing FAQ](https://www.perforce.com/resources/vcs/helix-core-pricing) | ⚠️ Going over 20 workspaces would break a lab with generated binary assets. The workspace budget in SPEC C9 stays. |
+| Unlicensed server limits in 2026.2 | Free users changed to 5; clients (workspaces) stay at 20. | [r26.2 release notes](https://ftp.perforce.com/perforce/r26.2/doc/user/relnotes.txt) | ✅ |
+| Do `service`/`operator` users use a license? | Not found. Perforce's licensing pages under help.perforce.com returned 404. | — | ❓ Check on the live server with `p4 license -u` in phase 7, and record the result here. |
+| Current release | **P4 Server 2026.2** (build 2026.2/3151160, 2026-11-18). "Helix Core is now P4." Downgrading a 2026.2 server isn't possible. | [r26.2 release notes](https://ftp.perforce.com/perforce/r26.2/doc/user/relnotes.txt) | ✅ |
+| Ubuntu support | Ubuntu 26.04, 24.04, 22.04 and 20.04 are listed. The lab uses **24.04 (noble)**. | [Install with Linux packages](https://help.perforce.com/helix-core/server-apps/p4sag/current/Content/P4SAG/install.linux.packages.html) | ✅ |
+| apt repository | `https://package.perforce.com/apt/ubuntu noble release`. The noble index (2026-12-03) has `p4-server` 2025.1–**2026.2-3151160~noble**, `p4-cli`, `p4-server-control` (p4dctl). The old `helix-p4d` packages remain at 2024.x. | [package.perforce.com noble Release and Packages index](https://package.perforce.com/apt/ubuntu/dists/noble/Release) | ✅ Pin `p4-server=2026.2-3151160~noble`. |
+| Package signing key | `https://package.perforce.com/perforce.pubkey`, fingerprint `E581 31C0 AEA7 B082 C6DC 4C93 7123 CB76 0FF1 8869`, signing subkey **valid until 2029-06-11** (renewed 2026-06-08). | `gpg --show-keys` on the downloaded key | ✅ The install page still mentions the old June 2026 expiry. The key itself has been renewed. |
+| Configure script | `/opt/perforce/sbin/configure-p4d.sh` (from `p4-server`). Its prompts cover service name, P4ROOT, Unicode (off by default), case sensitivity (on by default), P4PORT and the super user. Run `-h` for flags. | [Configure after install](https://help.perforce.com/helix-core/server-apps/p4sag/current/Content/P4SAG/install.linux.packages.configure.html), package Contents index | ⚠️ Flag names aren't documented on the page. Confirm with `configure-p4d.sh -h` in phase 6 before scripting it. |
+| Unicode mode | Turning it on is one-way. Perforce: "If you only need to manage text files that contain Unicode characters, do not run your server in Unicode mode." Use the `utf8`/`utf16` file types instead. | [Unicode mode](https://help.perforce.com/helix-core/server-apps/p4sag/current/Content/P4SAG/superuser.unicode.html) | ⚠️ **Changes SPEC C17:** the lab runs a **non-Unicode** server. |
+| Case sensitivity | P4 Server on Linux is case-sensitive by default. Perforce recommends consistent file and directory naming, enforced with a pre-submit trigger. | [Case sensitivity and platforms](https://help.perforce.com/helix-core/server-apps/p4sag/current/Content/P4SAG/case-sensitivity-and-platforms.html) | ⚠️ **Changes SPEC C17:** keep the Linux default (case-sensitive) and enforce naming in the `change-submit` trigger, instead of `-C1`. |
+| SSL setup | `P4SSLDIR`, `p4d -Gc`, the `ssl:` prefix and `p4 trust` weren't confirmed in this pass (the security pages were index-only). | — | ❓ Confirm from the P4 Server admin guide's SSL page in phase 6. |
+| Security defaults in 2026.2 | A summary claimed `security` now defaults to 4. A search of the full release notes didn't find that. | [r26.2 release notes](https://ftp.perforce.com/perforce/r26.2/doc/user/relnotes.txt) | ❓ Not assumed. The lab sets `security` explicitly in phase 6 and verifies it with `p4 configure show`. |
+
+---
+
+## Jenkins
+
+| Fact | Value | Source | Status |
+|---|---|---|---|
+| Current LTS | **2.580.3** (build date 2026-11-25 in the update center; 2.580.2 was 2026-10-28) | [LTS changelog](https://www.jenkins.io/changelog-stable/), [stable update center](https://updates.jenkins.io/stable/update-center.actual.json) | ✅ |
+| Java | Linux install page says "Java 21 or later" and installs `openjdk-21-jre`. Java 17 ended with 2.541.3. Java 21 support is planned to end September 2027, Java 25 in September 2029. | [Linux install](https://www.jenkins.io/doc/book/installing/linux/), [Java support policy](https://www.jenkins.io/doc/book/platform-information/support-policy-java/) | ✅ The lab uses **Java 21** (Ubuntu 24.04 package). Move to 25 before September 2027. |
+| apt repository | `deb [signed-by=/etc/apt/keyrings/jenkins-keyring.asc] https://pkg.jenkins.io/debian-stable binary/`, key `https://pkg.jenkins.io/debian-stable/jenkins.io-2026.key` | [Linux install](https://www.jenkins.io/doc/book/installing/linux/) | ✅ The key file name has a year in it. Re-check it in 2027. |
+| Plugin installer | `jenkins-plugin-manager.jar` 2.17.0 with `--war`, `--plugin-download-directory`, `--plugin-file plugins.txt`, and `--latest false` so pinned versions aren't upgraded. JCasC doesn't install plugins. | [plugin-installation-manager-tool](https://github.com/jenkinsci/plugin-installation-manager-tool) | ✅ |
+
+### Plugin versions (stable update center, 2026-12-05)
+
+| Plugin ID | Version | Minimum Jenkins |
+|---|---|---|
+| `p4` | 1.18.2 | 2.568.3 |
+| `configuration-as-code` | 2153.v419360f1db_66 | 2.541.1 |
+| `job-dsl` | 3759.v91c1108cc4dd | 2.479.3 |
+| `workflow-aggregator` | 608.v67378e9d3db_1 | 2.479.3 |
+| `ssh-slaves` | 3.1097.v868116049892 | 2.504.1 |
+| `azure-keyvault` | 381.vdfc9241e640e | 2.555.3 |
+| `audit-trail` | 472.vb_51e5934ec50 | 2.555.3 |
+| `credentials` | 1521.v1e4763284417 | 2.555.3 |
+| `matrix-auth` | 3.3 | 2.528.3 |
+| `timestamper` | 1.31 | 2.555.3 |
+| `ws-cleanup` | 0.49 | 2.479.3 |
+| `pipeline-utility-steps` | 3.810.va_7672d206740 | 2.504.3 |
+
+### Plugin behavior
+
+| Fact | Source | Status |
+|---|---|---|
+| `p4sync` takes `credential`, `format` (workspace name, default `jenkins-${NODE_NAME}-${JOB_NAME}-${EXECUTOR_NUMBER}`), `populate: autoClean(..., pin: '...')` and `source: streamSource('//depot/stream')`. | [p4-plugin WORKFLOW.md](https://github.com/jenkinsci/p4-plugin/blob/master/docs/WORKFLOW.md) | ✅ The accepted `pin` values aren't documented there. ❓ Confirm `pin: '<changelist>'` behavior in phase 10. |
+| Changelist environment variable (`P4_CHANGELIST`?) | not found | ❓ Confirm in phase 10. The pipeline will also record the changelist it asked for. |
+| Perforce → Jenkins trigger: POST to `JENKINS_URL/p4/change/` with form field `payload={change:...,p4port:"..."}`. `p4port` must match the credential's P4Port. The example uses basic auth (user + API token). | [BUILDTRIGGERPERFORCE.md](https://github.com/jenkinsci/p4-plugin/blob/master/docs/BUILDTRIGGERPERFORCE.md) | ⚠️ The P4 server needs a Jenkins API token. It's a secret: stored in Key Vault, fetched by the trigger script through the VM's managed identity. |
+| Credential types: Perforce Password Credential and Perforce Ticket Credential. | [CREDENTIALS.md](https://github.com/jenkinsci/p4-plugin/blob/master/docs/CREDENTIALS.md) | ✅ JCasC YAML for them ❓ to confirm in phase 9 (export from a running controller). |
+| Azure Key Vault plugin supports managed identity (system and user assigned). JCasC: `unclassified.azureKeyVault.keyVaultURL` and `credentialID`. Secrets become credentials through a `type` tag (`string`, `username`, `sshUserPrivateKey`, `secretFile`, `certificate`); `username` tag where needed; optional `jenkinsID`. | [azure-keyvault-plugin README](https://github.com/jenkinsci/azure-keyvault-plugin) | ✅ |
+| JCasC secrets: `${VAR}`, `${VAR:-default}`, `^${...}` escape; sources include env vars (not recommended), `/run/secrets/`, a properties file, and Azure Key Vault. `${readFile:...}` helper. `CASC_STRICT_SECRET_RESOLUTION=true` fails on unresolved secrets. | [JCasC secrets.adoc](https://github.com/jenkinsci/configuration-as-code-plugin/blob/master/docs/features/secrets.adoc) | ✅ |
+
+---
+
+## Azure behavior
+
+| Fact | Source | Status |
+|---|---|---|
+| For API versions released after **2026-03-31**, subnets in new VNets default to `defaultOutboundAccess = false`. Explicit outbound methods: NAT gateway, Standard Load Balancer outbound rules, **Standard public IP on the NIC**, or firewall/NVA with a UDR. | [Default outbound access](https://learn.microsoft.com/en-us/azure/virtual-network/ip-services/default-outbound-access) | ✅ The lab's design (Standard public IP per VM, subnet explicitly private) matches. |
+| Bastion **Developer** is free but has no native-client (`az network bastion tunnel`) support and no custom ports, and connects one VM at a time in a limited set of regions. Native client and IP-based connect need **Standard or Premium**. | [Bastion SKU comparison](https://learn.microsoft.com/en-us/azure/bastion/bastion-sku-comparison) | ✅ Bastion can't carry P4 traffic on 1666 without Standard ($0.29/h in the snapshot). |
+| Just-in-time VM access needs **Defender for Servers Plan 2**. | [JIT overview](https://learn.microsoft.com/en-us/azure/defender-for-cloud/just-in-time-access-overview) | ✅ |
+| Recovery Services vault soft delete is **on by default and can't be disabled** in Azure public regions. Retention is 14 days by default (14–180). To delete a vault, stop backups and soft-delete all protected items first. | [Secure by default](https://learn.microsoft.com/en-us/azure/backup/secure-by-default) | ⚠️ The optional Azure Backup exercise leaves soft-deleted items for at least 14 days. Whether that blocks resource group deletion wasn't stated: ❓ test and document in phase 13. |
+| Key Vault soft delete is on by default and can't be turned off once on. Retention is 7–90 days (default 90), set at creation. A soft-deleted vault's **name can't be reused** until it's purged or expires. Purge needs the Key Vault Purge Operator role or subscription Owner, and is blocked if purge protection is on. | [Key Vault soft delete](https://learn.microsoft.com/en-us/azure/key-vault/general/soft-delete-overview) | ✅ The lab sets retention to 7 days and purge protection off (flagged as a lab-only trade-off). |
+| Deleted Log Analytics workspaces are kept for **14 days**. Permanent delete: `az monitor log-analytics workspace delete --force`. | [Delete a workspace](https://learn.microsoft.com/en-us/azure/azure-monitor/logs/delete-workspace) | ✅ |
+| Basv2: **B2ats_v2** 2 vCPU / 1 GiB / 20% base CPU; **B2als_v2** 2 vCPU / 4 GiB / 30%; **B2as_v2** 2 vCPU / 8 GiB / 40%. | [Basv2 series](https://learn.microsoft.com/en-us/azure/virtual-machines/sizes/general-purpose/basv2-series) | ✅ |
+| Budgets are evaluated **every 24 hours**, cost data arrives 8–24 hours late, and emails go out within about an hour of evaluation. Budgets **don't stop** resources. Resource group scope is supported, including action groups. | [Create budgets](https://learn.microsoft.com/en-us/azure/cost-management-billing/costs/tutorial-acm-create-budgets) | ✅ |
+| Log Analytics Analytics logs include **31 days** of retention at no extra cost. Some tables (AzureActivity, Heartbeat, Usage, Operation) have no ingestion charge. | [Log Analytics cost](https://learn.microsoft.com/en-us/azure/azure-monitor/logs/cost-logs) | ✅ The Retail Prices API lists a $0 ingestion tier for the first 5 GB. The cost page doesn't describe that allowance or its scope, so the cost model doesn't count on it. |
+| Does VM auto-shutdown **deallocate**? Is there a scheduled auto-start? | [Auto-shutdown](https://learn.microsoft.com/en-us/azure/virtual-machines/auto-shutdown-vm) doesn't say. | ❓ Check the power state after a scheduled shutdown in phase 5 and record it here. Teardown stays the primary cost guard either way. |
+
+---
+
+## AZ-104
+
+| Fact | Source | Status |
+|---|---|---|
+| Skills measured **as of April 17, 2026**. No upcoming change announced on 2026-12-05. | [AZ-104 study guide](https://learn.microsoft.com/en-us/credentials/certifications/resources/study-guides/az-104) | ✅ |
+| Weights: identities and governance 20–25%; storage 15–20%; compute 20–25%; virtual networking 15–20%; monitor and maintain 10–15%. | same | ✅ |
+| Passing score 700; 100 minutes. | study guide; [certification page](https://learn.microsoft.com/en-us/credentials/certifications/azure-administrator/) | ✅ |
+
+The full objective list and where the lab covers each one is in [az104-coverage.md](az104-coverage.md).
+
+---
+
+## Prices (summary)
+
+Full data, with the filter used for each query: [pricing-snapshot.json](pricing-snapshot.json). Retail pay-as-you-go, **eastus2, USD, retrieved 2026-12-05T19:11Z**. Prices vary by region and agreement. The per-phase and per-session cost model is built from this snapshot in `reference/cost-model.md`.
+
+| Meter | Unit | Price (USD) |
+|---|---|---|
+| Linux Standard_B2als_v2 | hour | 0.0376 |
+| Linux Standard_B2ats_v2 | hour | 0.0094 |
+| Windows Standard_B2as_v2 (license included) | hour | 0.0844 |
+| Standard SSD E4 (32 GiB) disk | month | 2.40 |
+| Standard SSD E10 (128 GiB) disk | month | 9.60 |
+| Standard SSD disk operations | 10K | 0.002 |
+| Standard SSD snapshot (LRS) | GB-month | 0.12 |
+| Standard static public IPv4 | hour | 0.005 |
+| Blob Hot LRS data stored (first 50 TB) | GB-month | 0.0184 |
+| Blob Hot LRS write operations | 10K | 0.05 |
+| Key Vault Standard operations | 10K | 0.03 |
+| Private DNS zone (first 25) | zone-month | 0.50 |
+| Log Analytics ingestion (above the API's 5 GB $0 tier) | GB | 2.76 |
+| Log Analytics retention beyond included | GB-month | 0.12 |
+| Internet egress (first 100 GB $0, then) | GB | 0.08 |
+| Bastion Basic / Standard / Premium | hour | 0.19 / 0.29 / 0.45 |
+| VPN Gateway Basic / VpnGw1 | hour | 0.036 / 0.19 |
+| Defender for Servers Plan 2 | server-hour | 0.02 |
+| Azure Backup, Azure VM protected instance | month | 10.00 (plus backup storage) |
+
+Open pricing questions:
+
+- **"Disk Mount" meter:** The API lists a monthly "E4 LRS Disk Mount" meter ($0.26) beside the disk itself. Its meaning isn't documented in anything checked. ❓ Look it up on the [managed disks pricing page](https://azure.microsoft.com/pricing/details/managed-disks/) before the cost model counts it.
+- **NAT Gateway:** The API returned no NAT Gateway meters for any filter tried. See the [NAT Gateway pricing page](https://azure.microsoft.com/pricing/details/azure-nat-gateway/) for the outbound-option comparison.
+- **VNet peering in the same region:** Only inter-region (global) peering meters came back ($0.035/GB each way). Get the same-region rate from the [Virtual Network pricing page](https://azure.microsoft.com/pricing/details/virtual-network/) before the optional peering exercise.
