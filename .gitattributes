@@ -1,0 +1,6 @@
+# One line-ending rule for everyone: LF in the repo and in working copies.
+# Shell scripts, cloud-init and Perforce spec files run on Linux and break with CRLF.
+* text=auto eol=lf
+*.png binary
+*.wav binary
+*.zip binary

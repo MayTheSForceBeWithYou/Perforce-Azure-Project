@@ -1,0 +1,91 @@
+# Perforce on Azure: a game build pipeline lab
+
+Build, operate, break, repair, tear down and rebuild a small Perforce-backed game development and build pipeline on Microsoft Azure. Two goals, equal weight:
+
+1. Learn **P4 Server** (formerly Helix Core) administration in a realistic small-game-studio workflow: streams, binary-asset locking, shelving, integration, triggers, backup and restore.
+2. Practice the **AZ-104** (Azure Administrator) skills outline as of April 17, 2026, through hands-on administration. See [the coverage matrix](reference/az104-coverage.md).
+
+Everything is infrastructure as code (Terraform) and configuration as code, kept in this repository. You never click through the portal to build anything.
+
+> **Status:** under construction. The plan of record is [SPEC.md](SPEC.md). Build steps 0 and 1 (verified facts, repository, tooling, state bootstrap) are done. Terraform, configuration, the sample game and the lessons arrive in later steps, so the course map below lists phases that aren't written yet.
+
+## Safety rules
+
+1. **Tear down at the end of every session.** Billable resources left running are the only way this lab costs real money. A session teardown deletes everything except one small storage account of backups and artifacts.
+2. **Set a budget before you deploy anything.** Budget emails arrive hours late and never stop resources. They are a smoke alarm, not a sprinkler.
+3. **Secrets never go in Git, tfvars, scripts or shell history.** They're generated locally and written straight to Key Vault.
+4. **Use a personal Azure subscription you're allowed to experiment in.** The lab creates policy assignments and role assignments, which need the Owner role.
+5. **Check the exposure steps.** Every step that opens a port, grants a role or weakens a control is flagged ⚠️ SECURITY with a command to verify the result.
+
+## What you need
+
+| Item | Version | Check |
+|---|---|---|
+| Windows 11 | | |
+| PowerShell | 7.4+ | `$PSVersionTable.PSVersion` |
+| Azure CLI | 2.91+ | `az version` |
+| Terraform | 1.17+ | `terraform version` |
+| tflint | 0.66+ (optional, for linting) | `tflint --version` |
+| PSScriptAnalyzer | 1.25+ (optional, for linting) | `Get-Module -ListAvailable PSScriptAnalyzer` |
+| Git, VS Code, Windows OpenSSH client | current | `git --version`, `ssh -V` |
+| P4V (optional) | current | |
+| An Azure subscription, pay-as-you-go | Owner role | `az account show` |
+
+`scripts/Test-Preflight.ps1` checks all of this, plus your sign-in, resource provider registrations, quota and VM size availability in your region. Run it first.
+
+## Assumptions
+
+Region `eastus2`; Ubuntu 24.04 LTS on all Linux VMs; P4 Server 2026.2 on the free tier (5 users, 20 workspaces); Jenkins LTS 2.580.3 on Java 21; VM size Standard_B2als_v2. Prices and VM availability vary by region and agreement. Every version, limit and price is listed with its source and date in [reference/verified-facts.md](reference/verified-facts.md).
+
+## How the repository is organized
+
+| Folder | What's in it |
+|---|---|
+| [`phases/`](phases/README.md) | The tutorial: one folder per phase with a `LESSON.md` and exercises |
+| [`reference/`](reference/verified-facts.md) | Shared pages: verified facts, pricing snapshot, AZ-104 coverage matrix (architecture, cost model and checklists arrive with the phases) |
+| [`answers/`](answers/README.md) | Checkpoint answers, kept apart so you try first |
+| [`terraform/`](terraform/README.md) | Infrastructure as code |
+| [`config/`](config/README.md), [`cloud-init/`](cloud-init/README.md) | VM configuration as code |
+| [`pipelines/`](pipelines/README.md), [`game/`](game/README.md) | The Jenkins pipeline and the sample game |
+| [`scripts/`](scripts/) | PowerShell 7 entry points: preflight, state bootstrap, deploy, teardown, checks |
+| [`tests/`](tests/README.md) | Offline tests |
+| [`PROGRESS.md`](PROGRESS.md) | Your ledger: what you finished, when, and the evidence |
+
+## The learning rhythm
+
+**Predict → Run → Verify → Break → Diagnose → Repair → Explain.** Before an important command, write down what you expect. Run it, check the result independently, then break something on purpose and repair it. Every lesson follows the same 14-part template, listed in [SPEC.md §5](SPEC.md#5-tutorial-structure-phases).
+
+## Course map
+
+Phases are worked in order. Each lives in `phases/pNN-<topic>/LESSON.md`. A phase appears as a link once its lesson is written.
+
+| # | Phase | Lesson |
+|---|---|---|
+| 0 | Orientation, architecture, budget, safety rules, cost inventory | planned |
+| 1 | Repository, local tooling, and Terraform state bootstrap | planned (scripts done) |
+| 2 | Identity, governance, resource groups, tags, policy, budgets | planned |
+| 3 | Persistent storage, Key Vault and secret generation | planned |
+| 4 | Network, NSGs, DNS and secure workstation access | planned |
+| 5 | P4 server VM and managed disks | planned |
+| 6 | P4 installation through configuration as code | planned |
+| 7 | Depots, streams, users, groups, protections, typemaps, triggers | planned |
+| 8 | Sample game and the binary-asset workflow | planned |
+| 9 | Jenkins controller and build agents | planned |
+| 10 | Perforce-to-Jenkins pipeline | planned |
+| 11 | Artifact publication and build provenance | planned |
+| 12 | Monitoring, logging, alerts and diagnostics | planned |
+| 13 | Backup, checkpoint, restore and disaster recovery | planned |
+| 14 | Failure injection and troubleshooting | planned |
+| 15 | Security review and least-privilege hardening | planned |
+| 16 | Complete teardown | planned |
+| 17 | Clean rebuild from source control | planned |
+| 18 | AZ-104 review and portfolio | planned |
+
+## Official references
+
+- [AZ-104 study guide](https://learn.microsoft.com/en-us/credentials/certifications/resources/study-guides/az-104)
+- [P4 Server administrator guide](https://help.perforce.com/helix-core/server-apps/p4sag/current/Content/P4SAG/Home-p4sag.html)
+- [Jenkins documentation](https://www.jenkins.io/doc/)
+- [Terraform azurerm provider](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs)
+
+The full, per-phase reference list lands in `reference/references.md`.
