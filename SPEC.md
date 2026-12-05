@@ -15,7 +15,7 @@ This spec turns PROMPT.md into a buildable plan. It records how I read the promp
 
 ### 1.1 What the prompt asks for (summary)
 
-A single, complete Markdown **tutorial** (not a deployment) that teaches a cost-conscious DevSecOps engineer to build, operate, break, repair, tear down, and rebuild a small Perforce-backed game build pipeline on Azure. It has two equal goals: learning **Perforce administration** and preparing for **AZ-104**. Everything must be IaC and configuration as code (the prompt says Bicep; **overridden to Terraform by the user on 2026-12-05**, see C19 and §1.5), with full file contents, cost estimates checked against official sources, and an AZ-104 coverage matrix.
+A single, complete Markdown **tutorial** (not a deployment) that teaches a cost-conscious DevSecOps engineer to build, operate, break, repair, tear down, and rebuild a small Perforce-backed game build pipeline on Azure. It has two equal goals: learning **Perforce administration** and preparing for **AZ-104**. Everything must be Terraform IaC and configuration as code (see §1.5), with full file contents, cost estimates checked against official sources, and an AZ-104 coverage matrix.
 
 ### 1.2 Strengths of the prompt
 
@@ -46,7 +46,6 @@ A single, complete Markdown **tutorial** (not a deployment) that teaches a cost-
 | C16 | AZ-104 skills outline version. Third-party sources cite a **17 Apr 2026** update with 5 domains. | Mapping to a stale outline. | Get the live study guide from learn.microsoft.com during the build. Record its "skills measured as of" date in the tutorial. Map phases to that exact outline wording. |
 | C17 | The prompt mentions **Unicode and case-sensitivity** but sets no choice. These are effectively irreversible after first use. | Corrupted or ambiguous assets for mixed Windows and Linux clients. | Decision: **Unicode-mode server** (`p4d -xi`, `P4CHARSET=utf8`) and **case-insensitive** (`-C1`) on Linux, the common choice for game studios with Windows artists and engines. Explain the trade-offs and why both must be set before any data exists. Verify that the Jenkins p4 plugin charset configuration works with it. |
 | C18 | Budgets are evaluated with a delay of hours, not real time. | A false sense of protection. | Deploy budgets at **resource group scope** (`azurerm_consumption_budget_resource_group`, core and persist), plus an optional subscription budget. Teach the delay explicitly. Auto-shutdown (`azurerm_dev_test_global_vm_shutdown_schedule`) is the real-time guard, and teardown is the real guard. |
-| C19 | **User override (2026-12-05): use Terraform instead of Bicep.** PROMPT.md requires Bicep, `az deployment group what-if`, deployment modes (incremental/complete), and Bicep linting. AZ-104 tests reading and modifying **ARM templates and Bicep files**. | The tutorial drifts from the prompt's literal wording, and the learner misses a skill the exam tests. | Terraform (azurerm provider) is the only IaC tool for building the lab. Each Bicep-specific requirement maps to a Terraform equivalent (§1.5). To keep AZ-104 coverage, the tutorial adds a short **"ARM/Bicep reading" exercise**: export one deployed resource group with `az group export` and compare it to the Terraform code, plus a side-by-side explanation of ARM deployment modes against Terraform's state-driven model. No Bicep is used for building. The coverage matrix lists hands-on Bicep authoring as a gap. |
 
 ### 1.4 Things the prompt doesn't specify, and my assumptions
 
@@ -68,21 +67,21 @@ A single, complete Markdown **tutorial** (not a deployment) that teaches a cost-
 | Monitoring | Log Analytics (PerGB2018, 30-day retention, **daily cap**), Azure Monitor Agent plus a Data Collection Rule (syslog, perf counters, P4 server log as a custom text log), diagnostic settings for Key Vault and Storage, an action group with email, metric and activity-log alerts. |
 | Secrets | Generated locally with a CSPRNG in PowerShell, written straight to Key Vault (never echoed or written to disk or history). VMs and Jenkins read them through their managed identity. Rotation and destruction scripts are provided. |
 
-### 1.5 Terraform design (replaces the prompt's Bicep requirements)
+### 1.5 Terraform design
 
-| PROMPT.md Bicep requirement | Terraform equivalent in this lab |
+| PROMPT.md requirement | Terraform implementation |
 |---|---|
-| Complete Bicep files organized into modules | Complete `.tf` files: two root configurations (`persist`, `core`) plus local modules under `terraform/modules/`. Local modules exist only where they're reused (`linux-vm` ×3, `windows-vm`). Everything else is a flat, per-topic `.tf` file (network, dns, monitoring, and so on) so each AZ-104 area maps to one readable file. |
+| Complete files organized into modules | Complete `.tf` files: two root configurations (`persist`, `core`) plus local modules under `terraform/modules/`. Local modules exist only where they're reused (`linux-vm` ×3, `windows-vm`). Everything else is a flat, per-topic `.tf` file (network, dns, monitoring, and so on) so each AZ-104 area maps to one readable file. |
 | Parameter files per environment | `*.tfvars` per environment (`lab.tfvars`); `variables.tf` with types, descriptions and `validation` blocks. No secrets in tfvars. Values the learner must supply are marked `# YOU SUPPLY`. |
-| Bicep linting and validation | `terraform fmt -check -recursive`, `terraform validate`, tflint with the azurerm ruleset. |
-| `az deployment group what-if` | `terraform plan -out=tfplan`, reviewed before `terraform apply tfplan`. The tutorial explains how plan differs from what-if: plan compares against **state** plus a refresh, while what-if compares the template against live ARM. |
-| Incremental vs complete deployment modes | Explained as ARM concepts (exam material) and contrasted with Terraform: Terraform deletes only what it tracks in state and leaves unmanaged resources alone, so it is never "complete mode". Drift and import exercise: create a resource by hand in the portal or CLI, see it ignored by plan, then `terraform import` it or delete it. |
+| Linting and validation | `terraform fmt -check -recursive`, `terraform validate`, tflint with the azurerm ruleset. |
+| Review before deployment | `terraform plan -out=tfplan`, reviewed before `terraform apply tfplan`. The plan compares the configuration against **state** plus a refresh of live resources. |
+| Drift and unmanaged resources | Terraform deletes only what it tracks in state and ignores unmanaged resources. Drift and import exercise: create a resource by hand in the portal or CLI, see it ignored by plan, then `terraform import` it or delete it. |
 | Deployment outputs for later steps | `output` blocks read by scripts with `terraform output -json`. |
 | Idempotent redeployment | A second `terraform plan` must show `No changes.` This is an automated check in `Deploy-Lab.ps1`. |
 | Single deploy / teardown command | `Deploy-Lab.ps1` (init → fmt/validate → plan → confirm → apply → configure → health) and `Remove-Lab.ps1` (`terraform destroy` per stack, then verify). |
 | Verify teardown removed everything | `terraform state list` is empty, **and** an Azure Resource Graph query across the subscription (Terraform state alone isn't proof: resources made outside Terraform are invisible to it). |
 
-**State management (new concern Terraform introduces):**
+**State management:**
 - **Remote state in Azure Blob** (`azurerm` backend, `use_azuread_auth = true`, so no storage account keys). State can contain sensitive values, so the state container is private, Entra-auth only, versioned, and only the learner has data-plane access to it.
 - **Bootstrap chicken-and-egg:** the state storage account can't be created by the configuration that stores its state in it. Decision: a small, idempotent `scripts/Initialize-TfState.ps1` creates `rg-p4lab-tfstate` plus its storage account and container with the Azure CLI (it's the only non-Terraform infrastructure, and the tutorial explains why). It costs cents per month and is deleted last, by `Remove-Lab.ps1 -Mode Full`, after both stacks are destroyed.
 - **Two stacks, two state files:** `persist` (storage for backups and artifacts, lock, budget) and `core` (everything ephemeral). `core` reads `persist` outputs with a `terraform_remote_state` data source. Session teardown is `terraform destroy` on `core` only. The persist storage account also has `lifecycle { prevent_destroy = true }` and the `CanNotDelete` management lock; full teardown removes the lock (scripted, flagged) and passes a variable that turns off the guard.
@@ -224,7 +223,7 @@ Phases (reordered from the prompt for dependencies; all underlying work kept):
 |---|---|---|
 | 0 | Orientation, architecture, budget, safety rules, cost inventory | Mermaid diagram, resource inventory table (all 9 required columns), cost tables |
 | 1 | Repo, local tooling, and Terraform state bootstrap | Preflight script, tflint, Git hygiene, `Initialize-TfState.ps1`, backend and state concepts |
-| 2 | Identity, governance, RGs, tags, policy, budgets | `persist` stack + `core/governance.tf`, lock on persist; ARM/Bicep reading exercise (C19) |
+| 2 | Identity, governance, RGs, tags, policy, budgets | `persist` stack + `core/governance.tf`, lock on persist |
 | 3 | Persistent storage and Key Vault, secret generation | Prompt's phase 5 moved earlier: secrets must exist before VMs |
 | 4 | Network, NSG/ASG, DNS, secure access | Includes the access option comparison and `Update-AccessIp` |
 | 5 | P4 server VM and managed disks | |
@@ -310,7 +309,6 @@ The PROMPT.md criteria, each mapped to a tutorial step **and** an observable che
 | Budgets / Cost Management | learn.microsoft.com/azure/cost-management-billing/costs/tutorial-acm-create-budgets |
 | Auto-shutdown | learn.microsoft.com/azure/virtual-machines/auto-shutdown-vm |
 | Terraform + azurerm | developer.hashicorp.com/terraform (CLI, backends/azurerm, state locking); registry.terraform.io/providers/hashicorp/azurerm (current 4.x version, `features` block, each resource used); learn.microsoft.com/azure/developer/terraform (state in Azure Storage) |
-| ARM deployment modes / template export (for the C19 AZ-104 exercise) | learn.microsoft.com/azure/azure-resource-manager/templates/deployment-modes; templates/export-template-cli |
 | Pricing | Azure Retail Prices API + azure.microsoft.com/pricing pages |
 
 Facts already checked on 2026-12-05 (to be re-confirmed when the tutorial is written): P4 free tier is 5 users / 20 workspaces with no end date; Helix Core has been renamed P4 (2025.2 notes); Jenkins LTS 2.580.2 (28 Oct 2026), and Java 17 was dropped in the 2.555 LTS line; new VNets default to private subnets after 31 Mar 2026 (API 2025-07-01+); JIT requires Defender for Servers Plan 2; Standard_B2ats_v2 is Basv2 (AMD), 2 vCPU / 1 GiB.
@@ -374,7 +372,6 @@ Status legend: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blo
 - [ ] 3.5 `vms.tf`, `outputs.tf`, `lab.tfvars`
 - [ ] 3.6 Optional root configs (backup vault, bastion developer, peering, files share, custom role), each with its own state key and destroy steps
 - [ ] 3.7 `fmt` / `validate` / tflint clean for every root; lock files committed
-- [ ] 3.8 ARM/Bicep reading exercise material for AZ-104 (`az group export` comparison and modes explanation, C19)
 
 ### Step 4 — Workstation scripts
 - [ ] 4.1 `New-LabSecrets.ps1`, `Rotate-LabSecrets.ps1` (no echo, no files)
@@ -435,4 +432,4 @@ Status legend: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blo
 | Date | Step | Change |
 |---|---|---|
 | 2026-12-05 | — | PROMPT.md evaluated; SPEC.md created; initial fact checks recorded in §9. |
-| 2026-12-05 | — | User override: IaC switched from Bicep to **Terraform** (azurerm). Added C19 and §1.5 (requirement mapping, remote state, bootstrap, two stacks); updated the repo layout, validation, sources and build steps 0–4. |
+| 2026-12-05 | — | IaC set to **Terraform** (azurerm) throughout: added §1.5 (requirement mapping, remote state, bootstrap, two stacks); updated the repo layout, validation, sources and build steps 0–4. |

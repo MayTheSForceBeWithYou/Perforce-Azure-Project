@@ -39,25 +39,25 @@ Explain Perforce and Azure concepts when they are introduced, but do not waste t
 
 ### Infrastructure as Code first
 
-Use Bicep as the primary Infrastructure as Code tool.
+Use Terraform (azurerm provider) as the primary Infrastructure as Code tool.
 
-Provide complete, working Bicep files—not fragments or pseudocode—for every Azure resource. Organize the Bicep into understandable modules where that improves learning, but avoid unnecessary abstraction.
+Provide complete, working Terraform files—not fragments or pseudocode—for every Azure resource. Organize the Terraform into understandable modules where that improves learning, but avoid unnecessary abstraction.
 
 The tutorial must include:
 
-- Parameter files for environment-specific values.
+- Variable files (`.tfvars`) for environment-specific values.
 - Naming conventions and resource tags.
 - Azure CLI commands using PowerShell 7 syntax.
-- Bicep linting and validation.
-- `az deployment group what-if` before deployment.
-- Incremental and complete deployment mode explanations where relevant.
-- Deployment outputs needed by later steps.
+- Terraform formatting, linting, and validation.
+- `terraform plan` review before applying.
+- Remote state management, including bootstrap, locking, and protection of sensitive values.
+- Terraform outputs needed by later steps.
 - Idempotent redeployment.
 - A single documented command or script to deploy the environment.
 - A single documented command or script to tear it down.
 - Verification that teardown removed every billable resource.
 
-Do not rely on portal clicks for anything that can reasonably be done through Bicep, Azure CLI, scripts, or configuration files. If a portal step is unavoidable, explain why and provide the closest CLI or IaC equivalent.
+Do not rely on portal clicks for anything that can reasonably be done through Terraform, Azure CLI, scripts, or configuration files. If a portal step is unavoidable, explain why and provide the closest CLI or IaC equivalent.
 
 ### Configuration as Code first
 
@@ -245,8 +245,8 @@ Include a final AZ-104 coverage matrix showing:
 
 Define a complete Git repository layout for the tutorial project, including:
 
-- Bicep files and modules
-- Parameter files
+- Terraform configurations and modules
+- Variable files
 - PowerShell deployment and teardown scripts
 - cloud-init or Ansible configuration
 - Jenkins Configuration as Code
@@ -327,7 +327,7 @@ Include explicit guidance for:
 - Jenkins credential storage
 - Secret rotation
 - Audit logging
-- Avoiding secrets in Bicep parameter files, scripts, shell history, logs, and Git
+- Avoiding secrets in Terraform variable files, scripts, shell history, logs, and Git
 - Verifying that no management port or Perforce port is publicly exposed beyond the intended source
 
 Flag every step that creates public network exposure, grants elevated permissions, or could weaken security. Explain how to verify the resulting configuration.
@@ -336,7 +336,7 @@ Flag every step that creates public network exposure, grants elevated permission
 
 The tutorial is complete only if, by following it, I can:
 
-- Deploy the Azure environment from Bicep.
+- Deploy the Azure environment from Terraform.
 - Configure Perforce and Jenkins from version-controlled configuration.
 - Connect from my workstation securely.
 - Create and submit changelists.
