@@ -15,7 +15,7 @@ This spec turns PROMPT.md into a buildable plan. It records how I read the promp
 
 ### 1.1 What the prompt asks for (summary)
 
-A single, complete Markdown **tutorial** (not a deployment) that teaches a cost-conscious DevSecOps engineer to build, operate, break, repair, tear down, and rebuild a small Perforce-backed game build pipeline on Azure. It has two equal goals: learning **Perforce administration** and preparing for **AZ-104**. Everything must be IaC (Bicep) and configuration as code, with full file contents, cost estimates checked against official sources, and an AZ-104 coverage matrix.
+A single, complete Markdown **tutorial** (not a deployment) that teaches a cost-conscious DevSecOps engineer to build, operate, break, repair, tear down, and rebuild a small Perforce-backed game build pipeline on Azure. It has two equal goals: learning **Perforce administration** and preparing for **AZ-104**. Everything must be IaC and configuration as code (the prompt says Bicep; **overridden to Terraform by the user on 2026-12-05**, see C19 and §1.5), with full file contents, cost estimates checked against official sources, and an AZ-104 coverage matrix.
 
 ### 1.2 Strengths of the prompt
 
@@ -31,11 +31,11 @@ A single, complete Markdown **tutorial** (not a deployment) that teaches a cost-
 | C1 | It asks for **one Markdown tutorial** that also holds the **complete contents of every important file**. | The document runs to many thousands of lines. Copy-paste errors and drift between the prose and the code are likely, and inline code can't be linted. | Write every file as a **real file** in a companion repository tree (`lab-repo/`) and lint and test it locally. Then **generate** `TUTORIAL.md` with a build script that inlines each file verbatim at a marker. One source of truth, and the code shown in the tutorial is the code that was validated. |
 | C2 | "Make complete teardown the normal end of every lab session" vs. "resources persistent between lab sessions". | If everything is deleted every time, Perforce history is lost between sessions. If things persist, money is spent while idle. | **Two-tier lifecycle.** `rg-p4lab-core-*` is ephemeral and deleted every session. `rg-p4lab-persist-*` holds a single Standard_LRS storage account (backups + artifacts), costs cents per month, and is protected by a `CanNotDelete` lock. Two teardown modes: `-Mode Session` (core only) and `-Mode Full` (everything, plus purge of soft-deleted items, plus a zero-billable verification). Sample content can always be re-seeded from Git, so persistence is a convenience and never a requirement. |
 | C3 | "Verify current pricing against official documentation", but there's no access to the user's subscription. | Made-up or stale prices. | Get prices from the **Azure Retail Prices API** (`https://prices.azure.com/api/retail/prices`, public, no auth). Record the query, the date, the region, and the currency. Mark every number as *region and agreement dependent, retrieved on YYYY-MM-DD*. Never quote a price without a source. |
-| C4 | "Do not build or deploy the system yourself." | Untested IaC. | Validation is **offline only**: `az bicep build` and `az bicep lint`, PSScriptAnalyzer, Python unit tests for the sample game, YAML parsing, and a dry-run harness. `what-if` and deployment are **instructions to the learner**, never run by me. The tutorial must say plainly that the code was statically validated but not deployed by the author. |
+| C4 | "Do not build or deploy the system yourself." | Untested IaC. | Validation is **offline only**: `terraform fmt -check`, `terraform init -backend=false` + `terraform validate`, tflint (azurerm ruleset) if obtainable, PSScriptAnalyzer, Python unit tests for the sample game, YAML parsing, and a dry-run harness. `terraform plan`/`apply` are **instructions to the learner**, never run by me. The tutorial must say plainly that the code was statically validated but not deployed by the author. |
 | C5 | No inbound exposure to the internet, but VMs need outbound internet (apt, Perforce and Jenkins package repos). From 31 Mar 2026, **new VNets default to private subnets** (no default outbound access) when using API ≥ 2025-07-01. | VMs can't install packages, and cloud-init fails silently. | Explicit outbound through a **Standard public IP per VM** (≈ cents per hour) with an NSG that **denies all inbound except the workstation /32**. Weighed against a NAT Gateway (fixed hourly charge plus data processing, more expensive for a 1-person lab). Set `defaultOutboundAccess: false` on subnets explicitly and teach why. *Verify against the current "default outbound access" doc during the build.* |
 | C6 | The secure access comparison includes **JIT** and **Bastion**. | JIT needs **Defender for Servers Plan 2** (billed per server-hour). The Bastion Developer SKU can't tunnel arbitrary ports such as 1666, and other Bastion SKUs bill hourly. | **Primary approach: NSG allowlist of the workstation public IP**, refreshed by an idempotent `Update-AccessIp.ps1` that redeploys only the NSG rule parameter. Jenkins UI is **never public**: it's reached through an SSH tunnel. P4 uses `ssl:` on 1666. The tutorial includes a comparison table (NSG allowlist / P2S VPN / Bastion Developer, Basic, Standard / JIT / third-party overlay). JIT and Bastion are optional exercises with their own teardown. |
 | C7 | "Azure Backup or a lower-cost alternative." Recovery Services vaults have **soft delete** on by default, which blocks resource group deletion for up to 14 days. | Teardown fails, and protected-instance charges continue. | **Primary: Perforce-native backup** (checkpoint, journal rotation, archive tarball) uploaded to Blob using the VM's managed identity, plus a **managed disk incremental snapshot** exercise. **Azure Backup is optional (AZ-104)** with a scripted teardown: stop protection, delete backup data, handle soft-deleted items, then delete the vault. |
-| C8 | Key Vault soft delete is mandatory, and Log Analytics workspaces also soft-delete. | Redeploying with the same name fails (name already exists in a deleted state). | Purge protection is **off** (lab only, flagged as a security trade-off). Full teardown runs `az keyvault purge` and force-deletes the workspace. Names include a deterministic `uniqueString()` suffix. The rebuild checklist checks for soft-deleted leftovers. |
+| C8 | Key Vault soft delete is mandatory, and Log Analytics workspaces also soft-delete. | Redeploying with the same name fails (name already exists in a deleted state). | Purge protection is **off** (lab only, flagged as a security trade-off). The azurerm provider `features {}` block sets `key_vault.purge_soft_delete_on_destroy = true` and `log_analytics_workspace.permanently_delete_on_destroy = true`, and full teardown double-checks with `az keyvault list-deleted`. Names include a deterministic suffix (`random_string` with a fixed `keepers` value stored in state). The rebuild checklist checks for soft-deleted leftovers. |
 | C9 | Perforce free tier: **5 users / 20 workspaces** (confirmed on perforce.com; P4 is the former Helix Core). The Jenkins p4 plugin creates **one workspace per job × node × executor**. | The workspace limit is exceeded silently, and server behavior degrades (an older doc mentions a 1,000-file cap, *unverified, mark it so*). | Budget the licenses: users `p4admin`, `svc-jenkins`, `dev1`, `artist1` (4 of 5, one spare for the permissions failure exercise). Workspace names use a fixed template with executors = 1 per agent. A `Remove-StaleWorkspaces` admin script and a `p4 license -u` check appear in every phase that creates workspaces. The tutorial shows the workspace count budget. |
 | C10 | Product rebrand: **Helix Core → "P4"** (P4 Server, P4V, and so on, per the 2025.2 release notes). Package names and documentation URLs may have changed. | Broken install commands and dead links. | Use the new names with "(formerly Helix Core / helix-p4d)" on first mention. Verify the current apt repo, the package name, and the configure script against package.perforce.com during the build. Pin the server version (target **2025.2**, or newer if it's GA on the verification date). |
 | C11 | Jenkins: the current LTS line is **2.580.x** (Oct 2026). **Java 17 support was dropped** as of 2.555. | Install fails on the wrong JDK. | Target Jenkins LTS 2.580.x on **Java 21 (OpenJDK)**, with a pinned `plugins.txt`. Verify the newest LTS on the verification date. |
@@ -45,7 +45,8 @@ A single, complete Markdown **tutorial** (not a deployment) that teaches a cost-
 | C15 | AZ-104 objectives that don't fit naturally (App Service, ACI/ACR, Container Apps, Load Balancer, VNet peering, Azure Files/File Sync, SSPR, management groups, and others). | Forcing services into the design, or gaps going unreported. | Natural optional fits get **optional exercises with their own teardown**: VMSS or ACI ephemeral build agents, VNet peering to a "studio branch" VNet, Azure Files share, JIT, Bastion, Azure Backup, a custom RBAC role, Entra group. Everything else is listed honestly as a **gap needing separate study** in the coverage matrix. |
 | C16 | AZ-104 skills outline version. Third-party sources cite a **17 Apr 2026** update with 5 domains. | Mapping to a stale outline. | Get the live study guide from learn.microsoft.com during the build. Record its "skills measured as of" date in the tutorial. Map phases to that exact outline wording. |
 | C17 | The prompt mentions **Unicode and case-sensitivity** but sets no choice. These are effectively irreversible after first use. | Corrupted or ambiguous assets for mixed Windows and Linux clients. | Decision: **Unicode-mode server** (`p4d -xi`, `P4CHARSET=utf8`) and **case-insensitive** (`-C1`) on Linux, the common choice for game studios with Windows artists and engines. Explain the trade-offs and why both must be set before any data exists. Verify that the Jenkins p4 plugin charset configuration works with it. |
-| C18 | Budgets: subscription-scope budgets need a subscription-scope deployment. Budget alerts are evaluated with a delay of hours, not real time. | A false sense of protection. | Deploy budgets at **resource group scope** (core and persist), plus an optional subscription budget. Teach the delay explicitly. Auto-shutdown (`Microsoft.DevTestLab/schedules`) is the real-time guard, and teardown is the real guard. |
+| C18 | Budgets are evaluated with a delay of hours, not real time. | A false sense of protection. | Deploy budgets at **resource group scope** (`azurerm_consumption_budget_resource_group`, core and persist), plus an optional subscription budget. Teach the delay explicitly. Auto-shutdown (`azurerm_dev_test_global_vm_shutdown_schedule`) is the real-time guard, and teardown is the real guard. |
+| C19 | **User override (2026-12-05): use Terraform instead of Bicep.** PROMPT.md requires Bicep, `az deployment group what-if`, deployment modes (incremental/complete), and Bicep linting. AZ-104 tests reading and modifying **ARM templates and Bicep files**. | The tutorial drifts from the prompt's literal wording, and the learner misses a skill the exam tests. | Terraform (azurerm provider) is the only IaC tool for building the lab. Each Bicep-specific requirement maps to a Terraform equivalent (§1.5). To keep AZ-104 coverage, the tutorial adds a short **"ARM/Bicep reading" exercise**: export one deployed resource group with `az group export` and compare it to the Terraform code, plus a side-by-side explanation of ARM deployment modes against Terraform's state-driven model. No Bicep is used for building. The coverage matrix lists hands-on Bicep authoring as a gap. |
 
 ### 1.4 Things the prompt doesn't specify, and my assumptions
 
@@ -53,7 +54,8 @@ A single, complete Markdown **tutorial** (not a deployment) that teaches a cost-
 |---|---|
 | Azure region | `eastus2` by default (wide SKU availability, typically low price). One parameter. Prices and SKUs are marked as region dependent. |
 | Subscription | Pay-As-You-Go, the learner is **Owner** (needed for role assignments and policy). This elevated right is flagged. |
-| Workstation | Windows 11, PowerShell 7.x, Azure CLI ≥ 2.91 with Bicep via `az bicep install`, Git, VS Code, Windows OpenSSH client, optional P4V. |
+| Workstation | Windows 11, PowerShell 7.x, Azure CLI ≥ 2.91, **Terraform** (latest 1.x on the verification date; pinned with `required_version`), tflint (optional), Git, VS Code with the HashiCorp Terraform extension, Windows OpenSSH client, optional P4V. |
+| IaC | Terraform with the **azurerm 4.x** provider (pinned minor version, verified at build time), plus `random` and `cloudinit`/`templatefile`. No `azapi` unless a resource is missing from azurerm, and then it's flagged in the code. The provider is authenticated through the Azure CLI login (`az login`); no service principal secrets. |
 | Server OS | Ubuntu Server 24.04 LTS (Gen2) for all Linux VMs. Windows Server 2025 Datacenter Azure Edition (smallest image) for the optional agent. *Verify images with `az vm image list` at build time.* |
 | VM sizes (initial, verify availability and price) | P4 server **Standard_B2als_v2** (2 vCPU / 4 GiB); Jenkins controller **Standard_B2als_v2**; Linux agent **Standard_B2als_v2** (or B2ats_v2 1 GiB if testing shows it's enough); Windows agent **Standard_B2as_v2** (8 GiB). All Basv2 (AMD burstable). |
 | Disks | Standard SSD LRS OS disks; one Standard SSD **32 GiB data disk** on the P4 server (`/p4`, with depots, metadata, journal and logs as subdirectories, and the production best practice of separate volumes explained). |
@@ -65,6 +67,28 @@ A single, complete Markdown **tutorial** (not a deployment) that teaches a cost-
 | DNS | **Azure Private DNS zone** `p4lab.internal` with VM auto-registration (AZ-104 DNS), plus a public IP **DNS label** for the workstation-facing P4 endpoint. |
 | Monitoring | Log Analytics (PerGB2018, 30-day retention, **daily cap**), Azure Monitor Agent plus a Data Collection Rule (syslog, perf counters, P4 server log as a custom text log), diagnostic settings for Key Vault and Storage, an action group with email, metric and activity-log alerts. |
 | Secrets | Generated locally with a CSPRNG in PowerShell, written straight to Key Vault (never echoed or written to disk or history). VMs and Jenkins read them through their managed identity. Rotation and destruction scripts are provided. |
+
+### 1.5 Terraform design (replaces the prompt's Bicep requirements)
+
+| PROMPT.md Bicep requirement | Terraform equivalent in this lab |
+|---|---|
+| Complete Bicep files organized into modules | Complete `.tf` files: two root configurations (`persist`, `core`) plus local modules under `terraform/modules/`. Local modules exist only where they're reused (`linux-vm` ×3, `windows-vm`). Everything else is a flat, per-topic `.tf` file (network, dns, monitoring, and so on) so each AZ-104 area maps to one readable file. |
+| Parameter files per environment | `*.tfvars` per environment (`lab.tfvars`); `variables.tf` with types, descriptions and `validation` blocks. No secrets in tfvars. Values the learner must supply are marked `# YOU SUPPLY`. |
+| Bicep linting and validation | `terraform fmt -check -recursive`, `terraform validate`, tflint with the azurerm ruleset. |
+| `az deployment group what-if` | `terraform plan -out=tfplan`, reviewed before `terraform apply tfplan`. The tutorial explains how plan differs from what-if: plan compares against **state** plus a refresh, while what-if compares the template against live ARM. |
+| Incremental vs complete deployment modes | Explained as ARM concepts (exam material) and contrasted with Terraform: Terraform deletes only what it tracks in state and leaves unmanaged resources alone, so it is never "complete mode". Drift and import exercise: create a resource by hand in the portal or CLI, see it ignored by plan, then `terraform import` it or delete it. |
+| Deployment outputs for later steps | `output` blocks read by scripts with `terraform output -json`. |
+| Idempotent redeployment | A second `terraform plan` must show `No changes.` This is an automated check in `Deploy-Lab.ps1`. |
+| Single deploy / teardown command | `Deploy-Lab.ps1` (init → fmt/validate → plan → confirm → apply → configure → health) and `Remove-Lab.ps1` (`terraform destroy` per stack, then verify). |
+| Verify teardown removed everything | `terraform state list` is empty, **and** an Azure Resource Graph query across the subscription (Terraform state alone isn't proof: resources made outside Terraform are invisible to it). |
+
+**State management (new concern Terraform introduces):**
+- **Remote state in Azure Blob** (`azurerm` backend, `use_azuread_auth = true`, so no storage account keys). State can contain sensitive values, so the state container is private, Entra-auth only, versioned, and only the learner has data-plane access to it.
+- **Bootstrap chicken-and-egg:** the state storage account can't be created by the configuration that stores its state in it. Decision: a small, idempotent `scripts/Initialize-TfState.ps1` creates `rg-p4lab-tfstate` plus its storage account and container with the Azure CLI (it's the only non-Terraform infrastructure, and the tutorial explains why). It costs cents per month and is deleted last, by `Remove-Lab.ps1 -Mode Full`, after both stacks are destroyed.
+- **Two stacks, two state files:** `persist` (storage for backups and artifacts, lock, budget) and `core` (everything ephemeral). `core` reads `persist` outputs with a `terraform_remote_state` data source. Session teardown is `terraform destroy` on `core` only. The persist storage account also has `lifecycle { prevent_destroy = true }` and the `CanNotDelete` management lock; full teardown removes the lock (scripted, flagged) and passes a variable that turns off the guard.
+- **Locking:** the azurerm backend uses blob leases. The tutorial shows a stuck-lock failure and `terraform force-unlock` as a troubleshooting exercise.
+- **Secrets never pass through Terraform:** secrets are generated by `New-LabSecrets.ps1` and written straight to Key Vault after `core` creates the vault. Terraform creates the vault and its RBAC only, never `azurerm_key_vault_secret` resources with values, so secrets don't end up in state or plan output. SSH **public** keys are the only key material passed as variables.
+- **Version pinning:** `required_version` and `required_providers` with `~>` constraints, and `.terraform.lock.hcl` committed so provider hashes are reproducible.
 
 ---
 
@@ -126,30 +150,27 @@ Pipeline: parameter `CHANGELIST` (default = head) → p4 plugin `populate` with 
 lab-repo/
 ├─ README.md
 ├─ .gitignore                       # *.secret, *.pem, .env, out/, generated assets
-├─ bicepconfig.json                 # linter rules (errors on secure-param defaults, etc.)
-├─ infra/
-│  ├─ main.bicep                    # RG-scope orchestration of core resources
-│  ├─ persist.bicep                 # persist RG: storage, lock, budget
-│  ├─ subscription.bicep            # targetScope=subscription: RGs, policy assignments, optional sub budget
+├─ .tflint.hcl                      # azurerm ruleset
+├─ terraform/
+│  ├─ persist/                      # stack 1: persist RG (storage, lock, budget, policy on RG)
+│  │  ├─ versions.tf  backend.tf  providers.tf  variables.tf  main.tf  outputs.tf
+│  │  ├─ .terraform.lock.hcl
+│  │  └─ lab.tfvars                 # environment values; no secrets
+│  ├─ core/                         # stack 2: ephemeral RG (reads persist via terraform_remote_state)
+│  │  ├─ versions.tf  backend.tf  providers.tf  variables.tf  outputs.tf
+│  │  ├─ governance.tf              # RG, tags, policy assignments, budget
+│  │  ├─ network.tf  dns.tf  keyvault.tf  monitoring.tf  rbac.tf  vms.tf
+│  │  ├─ .terraform.lock.hcl
+│  │  └─ lab.tfvars
 │  ├─ modules/
-│  │  ├─ network.bicep              # vnet, subnets, NSGs, ASGs, public IPs
-│  │  ├─ dns.bicep                  # private DNS zone + vnet link
-│  │  ├─ keyvault.bicep
-│  │  ├─ monitoring.bicep           # LAW, DCRs, action group, alerts
-│  │  ├─ vm-linux.bicep             # reusable Linux VM (cloud-init, MI, AMA, auto-shutdown)
-│  │  ├─ vm-windows.bicep           # optional agent
-│  │  ├─ rbac.bicep                 # role assignments (scoped)
-│  │  ├─ storage.bicep
-│  │  └─ budget.bicep
-│  ├─ params/
-│  │  ├─ lab.bicepparam             # environment values; no secrets
-│  │  └─ lab.persist.bicepparam
-│  └─ optional/                     # each with own deploy + teardown
-│     ├─ backup-vault.bicep
-│     ├─ bastion-developer.bicep
-│     ├─ peering-branch.bicep
-│     ├─ files-share.bicep
-│     └─ custom-role.bicep
+│  │  ├─ linux-vm/                  # VM + NIC + PIP + MI + AMA + DCR association + auto-shutdown
+│  │  └─ windows-vm/                # optional agent
+│  └─ optional/                     # each its own root config + state key, own destroy
+│     ├─ backup-vault/
+│     ├─ bastion-developer/
+│     ├─ peering-branch/
+│     ├─ files-share/
+│     └─ custom-role/
 ├─ cloud-init/
 │  ├─ p4.yaml
 │  ├─ jenkins.yaml
@@ -172,7 +193,8 @@ lab-repo/
 ├─ game/                            # seed content imported into //game/main
 │  ├─ src/ tests/ config/ docs/ tools/build.py tools/gen_assets.py
 ├─ scripts/                         # PowerShell 7 workstation entry points
-│  ├─ Deploy-Lab.ps1                # single deploy command (preflight → lint → what-if → deploy → configure → verify)
+│  ├─ Initialize-TfState.ps1        # idempotent bootstrap of the remote-state storage account (az CLI)
+│  ├─ Deploy-Lab.ps1                # single deploy command (preflight → fmt/validate → plan → apply → configure → verify)
 │  ├─ Remove-Lab.ps1                # single teardown: -Mode Session|Full, -VerifyOnly
 │  ├─ Test-Preflight.ps1            # tools, login, quota, region SKU availability, providers
 │  ├─ Update-AccessIp.ps1
@@ -201,8 +223,8 @@ Phases (reordered from the prompt for dependencies; all underlying work kept):
 | # | Phase | Notes |
 |---|---|---|
 | 0 | Orientation, architecture, budget, safety rules, cost inventory | Mermaid diagram, resource inventory table (all 9 required columns), cost tables |
-| 1 | Repo and local tooling | Preflight script, bicepconfig, Git hygiene |
-| 2 | Identity, governance, RGs, tags, policy, budgets | `subscription.bicep`, lock on persist |
+| 1 | Repo, local tooling, and Terraform state bootstrap | Preflight script, tflint, Git hygiene, `Initialize-TfState.ps1`, backend and state concepts |
+| 2 | Identity, governance, RGs, tags, policy, budgets | `persist` stack + `core/governance.tf`, lock on persist; ARM/Bicep reading exercise (C19) |
 | 3 | Persistent storage and Key Vault, secret generation | Prompt's phase 5 moved earlier: secrets must exist before VMs |
 | 4 | Network, NSG/ASG, DNS, secure access | Includes the access option comparison and `Update-AccessIp` |
 | 5 | P4 server VM and managed disks | |
@@ -256,7 +278,7 @@ The PROMPT.md criteria, each mapped to a tutorial step **and** an observable che
 
 | Criterion | Evidence |
 |---|---|
-| Deploy from Bicep | `Deploy-Lab.ps1` exit 0; `az deployment group show` provisioningState=Succeeded; second run shows what-if "no change" (idempotency) |
+| Deploy from IaC (Terraform) | `Deploy-Lab.ps1` exit 0; `terraform apply` completes for both stacks; a second `terraform plan -detailed-exitcode` returns 0 (`No changes.`, idempotency) |
 | Configure P4 and Jenkins from version control | Rebuild produces identical `p4 depots/streams/groups/protect -o` output (diffed against `specs/`), JCasC "reload" shows no drift |
 | Secure connection | `p4 -p ssl:<fqdn>:1666 info` works from the workstation; `Test-NetConnection` from another IP (documented method) fails |
 | Changelists, locking, integrate, resolve | Scripted lab steps with expected `p4 opened` / `p4 fstat` output |
@@ -287,7 +309,8 @@ The PROMPT.md criteria, each mapped to a tutorial step **and** an observable che
 | Backup soft delete | learn.microsoft.com/azure/backup/backup-azure-security-feature-cloud |
 | Budgets / Cost Management | learn.microsoft.com/azure/cost-management-billing/costs/tutorial-acm-create-budgets |
 | Auto-shutdown | learn.microsoft.com/azure/virtual-machines/auto-shutdown-vm |
-| Bicep deployment modes / what-if | learn.microsoft.com/azure/azure-resource-manager/templates/deployment-modes; bicep/deploy-what-if |
+| Terraform + azurerm | developer.hashicorp.com/terraform (CLI, backends/azurerm, state locking); registry.terraform.io/providers/hashicorp/azurerm (current 4.x version, `features` block, each resource used); learn.microsoft.com/azure/developer/terraform (state in Azure Storage) |
+| ARM deployment modes / template export (for the C19 AZ-104 exercise) | learn.microsoft.com/azure/azure-resource-manager/templates/deployment-modes; templates/export-template-cli |
 | Pricing | Azure Retail Prices API + azure.microsoft.com/pricing pages |
 
 Facts already checked on 2026-12-05 (to be re-confirmed when the tutorial is written): P4 free tier is 5 users / 20 workspaces with no end date; Helix Core has been renamed P4 (2025.2 notes); Jenkins LTS 2.580.2 (28 Oct 2026), and Java 17 was dropped in the 2.555 LTS line; new VNets default to private subnets after 31 Mar 2026 (API 2025-07-01+); JIT requires Defender for Servers Plan 2; Standard_B2ats_v2 is Basv2 (AMD), 2 vCPU / 1 GiB.
@@ -296,12 +319,13 @@ Facts already checked on 2026-12-05 (to be re-confirmed when the tutorial is wri
 
 ## 10. Validation strategy (offline; I never deploy)
 
-Tools available locally (checked 2026-12-05): Azure CLI 2.91.0 (Bicep installed via `az bicep install`), PowerShell 7, Python 3.13, Node, Git, ssh. Not installed: shellcheck, yamllint (fallbacks: `bash -n`, Python `yaml`/`json` parse if PyYAML is available, otherwise a node YAML parse; record any gap in VALIDATION.md).
+Tools available locally (checked 2026-12-05): Azure CLI 2.91.0, Terraform 1.9.8 (older than current; upgrade or confirm that the pinned `required_version` matches), PowerShell 7, Python 3.13, Node, Git, ssh. Not installed: tflint, shellcheck, yamllint (fallbacks: `bash -n`, Python `yaml`/`json` parse if PyYAML is available, otherwise a node YAML parse; record any gap in VALIDATION.md).
 
 | Check | Command |
 |---|---|
-| Bicep compiles and lints clean | `az bicep build --file infra/main.bicep` (all entry points); `az bicep lint` with zero warnings, or each warning justified |
-| Param files compile | `az bicep build-params` |
+| Terraform formats and validates | `terraform fmt -check -recursive`; for each root (`persist`, `core`, each optional): `terraform init -backend=false` + `terraform validate` (downloads providers only; no Azure calls) |
+| Terraform lint | `tflint --recursive` with the azurerm ruleset (if tflint can be installed; otherwise record the gap) |
+| tfvars | Every variable without a default has a value in `lab.tfvars` or is marked `# YOU SUPPLY`; `validation` blocks reject bad input |
 | PowerShell | `Invoke-ScriptAnalyzer -Recurse -Severity Warning,Error`; parse every script |
 | Bash | `bash -n` on every `.sh`; shellcheck if obtainable |
 | cloud-init / JCasC YAML | YAML parse; cloud-init `#cloud-config` header check; size < 64 KB after base64 |
@@ -309,7 +333,7 @@ Tools available locally (checked 2026-12-05): Azure CLI 2.91.0 (Bicep installed 
 | Tutorial | Includes resolve; every repo file is referenced at least once; TOC anchors valid; Mermaid blocks parse (via `@mermaid-js/mermaid-cli` if installable, otherwise a syntax review); no `TODO`/`insert` placeholders except deliberately marked `<<YOU SUPPLY: …>>` values |
 | Secrets | Regex scan of `lab-repo/` for keys, passwords, connection strings |
 
-What can't be verified without a subscription, and is listed as such in VALIDATION.md and the tutorial: what-if output, actual cloud-init runtime behavior, plugin runtime behavior, real prices on the learner's agreement, and quotas.
+What can't be verified without a subscription, and is listed as such in VALIDATION.md and the tutorial: `terraform plan`/`apply` against real Azure, actual cloud-init runtime behavior, plugin runtime behavior, real prices on the learner's agreement, and quotas.
 
 ---
 
@@ -327,34 +351,36 @@ Status legend: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blo
 - [ ] 0.1 Fetch the AZ-104 study guide; record the "skills as of" date, domains, weights, and objective text → `docs/az104-coverage.md` skeleton
 - [ ] 0.2 Confirm the P4 Server current GA version, apt repo, package name, configure script, and free-tier terms
 - [ ] 0.3 Confirm the Jenkins LTS version, Java requirement, and plugin IDs/versions (p4, configuration-as-code, job-dsl, workflow-aggregator, ssh-slaves, azure-keyvault, audit-trail)
-- [ ] 0.4 Confirm Basv2 availability in eastus2, Ubuntu 24.04 and Windows Server image URNs, latest stable Bicep API versions for each resource type
+- [ ] 0.4 Confirm Basv2 availability in eastus2, Ubuntu 24.04 and Windows Server image URNs, current Terraform CLI and azurerm 4.x versions, and the azurerm resource for each Azure service (note any gaps needing `azapi`)
 - [ ] 0.5 Confirm default outbound access behavior, Bastion SKU capabilities, JIT/Defender requirement, Backup soft-delete behavior, KV/LAW soft delete
 - [ ] 0.6 Pull prices via the Retail Prices API → `docs/pricing-snapshot.json` (dated)
 
 ### Step 1 — Repository skeleton and tooling
-- [ ] 1.1 Create the `lab-repo/` tree, README, .gitignore, bicepconfig.json
+- [ ] 1.1 Create the `lab-repo/` tree, README, .gitignore (`.terraform/`, `*.tfstate*`, `tfplan`), .tflint.hcl
+- [ ] 1.4 `Initialize-TfState.ps1` (idempotent state RG + storage + container, Entra auth, versioning)
 - [ ] 1.2 `Test-Preflight.ps1` (tools, versions, login, providers, quota, SKU availability)
 - [ ] 1.3 `tools/Build-Tutorial.ps1` (include resolver + placeholder checker) — built early so chapters can be generated incrementally
 
-### Step 2 — Bicep: governance and persistence
-- [ ] 2.1 `subscription.bicep` (RGs, tags, policy assignments: allowed locations, allowed VM SKUs, require/inherit tag)
-- [ ] 2.2 `persist.bicep` + `storage.bicep` (containers, lifecycle, soft delete, firewall, no shared key) + lock + budget
-- [ ] 2.3 Lint/build clean
+### Step 2 — Terraform: persist stack and governance
+- [ ] 2.1 `terraform/persist/` (versions, azurerm backend, providers with `features {}` soft-delete settings, variables with validation)
+- [ ] 2.2 Persist RG + storage account (containers, lifecycle, blob soft delete, firewall, `shared_access_key_enabled = false`) + `CanNotDelete` lock + `prevent_destroy` + RG budget + policy assignments (allowed locations, allowed VM SKUs, require/inherit tag)
+- [ ] 2.3 `fmt` / `validate` / tflint clean; `.terraform.lock.hcl` generated
 
-### Step 3 — Bicep: core environment
-- [ ] 3.1 `network.bicep` (VNet, subnets with `defaultOutboundAccess=false`, NSGs, ASGs, PIPs with DNS label)
-- [ ] 3.2 `dns.bicep`, `keyvault.bicep`, `monitoring.bicep`, `budget.bicep`
-- [ ] 3.3 `vm-linux.bicep` (cloud-init via `loadTextContent`, MI, AMA extension, DCR association, auto-shutdown), `vm-windows.bicep`
-- [ ] 3.4 `rbac.bicep` (scoped role assignments, cross-RG to persist storage)
-- [ ] 3.5 `main.bicep` + `lab.bicepparam`; outputs for later scripts
-- [ ] 3.6 Optional modules (backup vault, bastion developer, peering, files share, custom role)
-- [ ] 3.7 Lint/build clean for all entry points and params
+### Step 3 — Terraform: core stack
+- [ ] 3.1 `governance.tf` (core RG, tags, policy assignments, budget) and `network.tf` (VNet, subnets with `default_outbound_access_enabled = false`, NSGs, ASGs, PIPs with DNS label)
+- [ ] 3.2 `dns.tf`, `keyvault.tf` (RBAC mode, no secret resources), `monitoring.tf` (LAW with daily cap, DCRs, action group, alerts, diagnostic settings)
+- [ ] 3.3 `modules/linux-vm` (cloud-init via `templatefile` with non-secret values only, MI, AMA extension, DCR association, auto-shutdown); `modules/windows-vm` (behind `count = var.deploy_windows_agent ? 1 : 0`)
+- [ ] 3.4 `rbac.tf` (scoped role assignments, cross-RG to persist storage via `terraform_remote_state`)
+- [ ] 3.5 `vms.tf`, `outputs.tf`, `lab.tfvars`
+- [ ] 3.6 Optional root configs (backup vault, bastion developer, peering, files share, custom role), each with its own state key and destroy steps
+- [ ] 3.7 `fmt` / `validate` / tflint clean for every root; lock files committed
+- [ ] 3.8 ARM/Bicep reading exercise material for AZ-104 (`az group export` comparison and modes explanation, C19)
 
 ### Step 4 — Workstation scripts
 - [ ] 4.1 `New-LabSecrets.ps1`, `Rotate-LabSecrets.ps1` (no echo, no files)
-- [ ] 4.2 `Deploy-Lab.ps1` (preflight → lint → what-if with confirmation → deploy → configure → health)
+- [ ] 4.2 `Deploy-Lab.ps1` (preflight → state bootstrap → fmt/validate → `plan -out` with confirmation → `apply` → idempotency re-plan → configure → health)
 - [ ] 4.3 `Update-AccessIp.ps1`
-- [ ] 4.4 `Remove-Lab.ps1` (Session/Full, lock handling, purge soft-deleted, optional-exercise cleanup)
+- [ ] 4.4 `Remove-Lab.ps1` (Session = `destroy` core; Full = optional stacks → core → unlock + destroy persist → delete state RG; purge soft-deleted; Resource Graph zero check)
 - [ ] 4.5 `Test-NoBillableResources.ps1`, `Test-Exposure.ps1`, `Test-LabHealth.ps1`, `Get-LabCostEstimate.ps1`
 - [ ] 4.6 PSScriptAnalyzer clean
 
@@ -409,3 +435,4 @@ Status legend: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blo
 | Date | Step | Change |
 |---|---|---|
 | 2026-12-05 | — | PROMPT.md evaluated; SPEC.md created; initial fact checks recorded in §9. |
+| 2026-12-05 | — | User override: IaC switched from Bicep to **Terraform** (azurerm). Added C19 and §1.5 (requirement mapping, remote state, bootstrap, two stacks); updated the repo layout, validation, sources and build steps 0–4. |
