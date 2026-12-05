@@ -1,7 +1,7 @@
 {
   "source": "https://prices.azure.com/api/retail/prices",
   "apiVersion": "2023-01-01-preview",
-  "retrievedUtc": "2026-12-05T19:11:48Z",
+  "retrievedUtc": "2026-12-05T20:11:18Z",
   "region": "eastus2",
   "currency": "USD",
   "note": "Retail pay-as-you-go list prices. Your agreement, credits, currency, or region can change the real price. Regenerate with scripts/Update-PricingSnapshot.ps1.",
@@ -45,6 +45,48 @@
           "retailPrice": 0.0094,
           "effectiveStartDate": "2023-09-01T00:00:00Z",
           "meterId": "4641c79b-979c-5c5a-a9d2-ffc4a86b29db"
+        }
+      ]
+    },
+    {
+      "id": "vm-linux-b2s",
+      "use": "alternative",
+      "purpose": "Fallback if Basv2 quota is 0: Linux Standard_B2s (BS family, 2 vCPU / 4 GiB)",
+      "global": false,
+      "filter": "armRegionName eq 'eastus2' and serviceName eq 'Virtual Machines' and armSkuName eq 'Standard_B2s' and skuName eq 'B2s' and productName eq 'Virtual Machines BS Series' and priceType eq 'Consumption'",
+      "items": [
+        {
+          "productName": "Virtual Machines BS Series",
+          "skuName": "B2s",
+          "meterName": "B2s",
+          "armSkuName": "Standard_B2s",
+          "armRegionName": "eastus2",
+          "unitOfMeasure": "1 Hour",
+          "tierMinimumUnits": 0.0,
+          "retailPrice": 0.0416,
+          "effectiveStartDate": "2025-10-01T00:00:00Z",
+          "meterId": "bde9d646-f26e-44c1-ad01-249ba2bfa8bf"
+        }
+      ]
+    },
+    {
+      "id": "vm-windows-b2s",
+      "use": "alternative",
+      "purpose": "Fallback if Basv2 quota is 0: Windows Standard_B2s (4 GiB, license included)",
+      "global": false,
+      "filter": "armRegionName eq 'eastus2' and serviceName eq 'Virtual Machines' and armSkuName eq 'Standard_B2s' and skuName eq 'B2s' and productName eq 'Virtual Machines BS Series Windows' and priceType eq 'Consumption'",
+      "items": [
+        {
+          "productName": "Virtual Machines BS Series Windows",
+          "skuName": "B2s",
+          "meterName": "B2s",
+          "armSkuName": "Standard_B2s",
+          "armRegionName": "eastus2",
+          "unitOfMeasure": "1 Hour",
+          "tierMinimumUnits": 0.0,
+          "retailPrice": 0.0496,
+          "effectiveStartDate": "2025-10-01T00:00:00Z",
+          "meterId": "5dbaed1b-c402-4016-a12c-973037fd29e3"
         }
       ]
     },

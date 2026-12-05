@@ -59,6 +59,10 @@ $queries = @(
        Filter = "armRegionName eq '{region}' and serviceName eq 'Virtual Machines' and armSkuName eq 'Standard_B2als_v2' and skuName eq 'B2als v2' and productName eq 'Virtual Machines Basv2 Series' and priceType eq 'Consumption'" }
     @{ Id = 'vm-linux-b2ats-v2';   Use = 'alternative'; Purpose = 'Smaller Linux agent option (Standard_B2ats_v2, 1 GiB)'
        Filter = "armRegionName eq '{region}' and serviceName eq 'Virtual Machines' and armSkuName eq 'Standard_B2ats_v2' and skuName eq 'B2ats v2' and productName eq 'Virtual Machines Basv2 Series' and priceType eq 'Consumption'" }
+    @{ Id = 'vm-linux-b2s';        Use = 'alternative'; Purpose = 'Fallback if Basv2 quota is 0: Linux Standard_B2s (BS family, 2 vCPU / 4 GiB)'
+       Filter = "armRegionName eq '{region}' and serviceName eq 'Virtual Machines' and armSkuName eq 'Standard_B2s' and skuName eq 'B2s' and productName eq 'Virtual Machines BS Series' and priceType eq 'Consumption'" }
+    @{ Id = 'vm-windows-b2s';      Use = 'alternative'; Purpose = 'Fallback if Basv2 quota is 0: Windows Standard_B2s (4 GiB, license included)'
+       Filter = "armRegionName eq '{region}' and serviceName eq 'Virtual Machines' and armSkuName eq 'Standard_B2s' and skuName eq 'B2s' and productName eq 'Virtual Machines BS Series Windows' and priceType eq 'Consumption'" }
     @{ Id = 'vm-windows-b2as-v2';  Use = 'optional';   Purpose = 'Windows build agent (Standard_B2as_v2), includes the Windows license'
        Filter = "armRegionName eq '{region}' and serviceName eq 'Virtual Machines' and armSkuName eq 'Standard_B2as_v2' and skuName eq 'B2as v2' and productName eq 'Virtual Machines Basv2 Series Windows' and priceType eq 'Consumption'" }
     @{ Id = 'disk-ssd-e4';         Use = 'core';       Purpose = 'Standard SSD 32 GiB (E4): Linux OS disks and the P4 data disk'

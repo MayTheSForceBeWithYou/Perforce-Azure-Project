@@ -1,0 +1,33 @@
+# Terraform: state and plans can contain secrets. Never commit them.
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+tfplan
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+.terraform.tfstate.lock.info
+
+# Per-subscription backend settings written by scripts/Initialize-TfState.ps1
+terraform/.state-backend.hcl
+*.auto.tfvars
+secrets.tfvars
+
+# Secrets and keys
+*.pem
+*.key
+*.pfx
+*.secret
+.env
+.env.*
+id_*
+!id_*.pub
+
+# Generated build output and local scratch
+out/
+*.log
+.lab-env.json

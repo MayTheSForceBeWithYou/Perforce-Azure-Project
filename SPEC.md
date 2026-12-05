@@ -4,7 +4,7 @@
 |---|---|
 | Source prompt | [PROMPT.md](PROMPT.md) |
 | Spec created | 2026-12-05 |
-| Status | **Step 0 (verify facts) done; Step 1 next** (see [§12 Build Plan](#12-build-plan-living-checklist)) |
+| Status | **Steps 0–1 done; Step 2 next (blocked on the VM-size decision for Step 3)** (see [§12 Build Plan](#12-build-plan-living-checklist)) |
 | Owner of execution | Claude (authoring only — never deploys to the user's subscription) |
 
 This spec turns PROMPT.md into a buildable plan. It records how I read the prompt, the conflicts and gaps I found, the design decisions that settle them, what the deliverable must contain, and how each part will be checked. §12 is the step-by-step plan. I'll update it as work progresses.
@@ -383,10 +383,10 @@ Status legend: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blo
 - [x] 0.6 Pull prices via the Retail Prices API → `reference/pricing-snapshot.json` (dated), using `scripts/Update-PricingSnapshot.ps1`
 
 ### Step 1 — Repository skeleton and tooling
-- [ ] 1.1 Create the repository tree (`phases/`, `reference/`, `answers/`, lab folders), README course-map skeleton, PROGRESS.md template, .gitignore (`.terraform/`, `*.tfstate*`, `tfplan`), .tflint.hcl
-- [ ] 1.4 `Initialize-TfState.ps1` (idempotent state RG + storage + container, Entra auth, versioning)
-- [ ] 1.2 `Test-Preflight.ps1` (tools, versions, login, providers, quota, SKU availability)
-- [ ] 1.3 `scripts/Test-Docs.ps1` (links, orphan files, excerpt drift, placeholders) — built early so each lesson is checked as it lands
+- [x] 1.1 Create the repository tree (`phases/`, `reference/`, `answers/`, lab folders), README course-map skeleton, PROGRESS.md template, .gitignore (`.terraform/`, `*.tfstate*`, `tfplan`), .tflint.hcl
+- [x] 1.4 `Initialize-TfState.ps1` (idempotent state RG + storage + container, Entra auth, versioning)
+- [x] 1.2 `Test-Preflight.ps1` (tools, versions, login, providers, quota, SKU availability)
+- [x] 1.3 `scripts/Test-Docs.ps1` (links, orphan files, excerpt drift, placeholders) — built early so each lesson is checked as it lands
 
 ### Step 2 — Terraform: persist stack and governance
 - [ ] 2.1 `terraform/persist/` (versions, azurerm backend, providers with `features {}` soft-delete settings, variables with validation)
@@ -465,3 +465,4 @@ Status legend: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blo
 | 2026-12-05 | — | Tutorial is a multi-file repository (numbered `phases/` folders with lessons and exercises, `reference/`, `answers/`, `PROGRESS.md`), not one generated Markdown file. Dropped the `TUTORIAL.md` generator; added `Test-Docs.ps1`. |
 | 2026-12-05 | 0 | Facts verified → `reference/verified-facts.md`; AZ-104 skeleton → `reference/az104-coverage.md`; `scripts/Update-PricingSnapshot.ps1` + `reference/pricing-snapshot.json`. Changes from verification: azurerm 5.x (not 4.x), Terraform 1.17, P4 Server 2026.2 via `p4-server`, Jenkins 2.580.3, C17 revised to a non-Unicode, case-sensitive server, 1,000-file over-limit behavior confirmed. 0.4 partly left for Step 3. |
 | 2026-12-05 | 0 | Learner supplied the 2024.2 admin guide: operator and service users need no license. C9 now plans an operator user `op-backup` for backup automation; `svc-jenkins` stays a standard user. |
+| 2026-12-05 | 1 | Repository skeleton (`.gitattributes`, `.gitignore`, `.tflint.hcl`, folder READMEs, root `README.md` course map, `PROGRESS.md`); `scripts/lib/LabCommon.ps1`, `scripts/Test-Preflight.ps1`, `scripts/Initialize-TfState.ps1`, `scripts/Test-Docs.ps1`; 18 Pester tests in `tests/`. Preflight on the author's subscription found Basv2 vCPU quota = 0 in eastus2 (see verified-facts); B2s fallback prices added to the snapshot. `Initialize-TfState.ps1` was dry-run (`-WhatIf`) only; nothing was created in Azure. |
