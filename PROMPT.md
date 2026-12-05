@@ -1,6 +1,6 @@
 You are an expert Azure administrator, Perforce Helix Core administrator, game build engineer, and technical instructor.
 
-Write a complete, step-by-step tutorial in Markdown that teaches me to build a small Perforce-backed game development and build-pipeline environment on Microsoft Azure.
+Write a complete, step-by-step tutorial, delivered as a Git repository of Markdown lessons and working files, that teaches me to build a small Perforce-backed game development and build-pipeline environment on Microsoft Azure.
 
 Do not build or deploy the system yourself. Do not pretend you have access to my Azure subscription. The tutorial must walk me through every step so I can build, operate, break, repair, tear down, and rebuild it myself.
 
@@ -257,13 +257,13 @@ Define a complete Git repository layout for the tutorial project, including:
 - Tests or validation scripts
 - Cost and teardown checklists
 
-Provide the full contents of every important file. Do not use placeholders such as “insert configuration here” unless the value is genuinely secret or subscription-specific. Clearly identify every value I must supply.
+Every important file must exist in the repository in full, working form, and the lesson that introduces it must link to it and explain it. Do not use placeholders such as “insert configuration here” unless the value is genuinely secret or subscription-specific. Clearly identify every value I must supply.
 
 Secrets must never be committed to Git. Explain how secrets are generated, stored, injected, rotated, and destroyed during teardown.
 
 ## Tutorial format
 
-Write the tutorial as a sequence of phases. Each phase must include:
+Write the tutorial as a sequence of phases. Each phase lives in its own numbered folder with its own lesson file, plus subfolders for exercises where that helps. Each phase must include:
 
 1. Goal
 2. AZ-104 objectives practiced
@@ -354,14 +354,14 @@ The tutorial is complete only if, by following it, I can:
 
 ## Output requirements
 
-Produce one Markdown tutorial with:
+Produce the tutorial as a repository made of multiple Markdown files in a logical folder structure. Each file should be a size a person can work through in one sitting; one giant document is not wanted. The repository must include:
 
-- A table of contents
+- A root README that serves as the table of contents and course map, linking every phase in order
 - Architecture diagram
 - Resource and cost inventory
 - Repository layout
-- Complete file contents
-- Step-by-step phases
+- Complete, working files in the repository (lessons link to them rather than pasting them)
+- Step-by-step phases, one folder per phase
 - AZ-104 coverage matrix
 - Troubleshooting guide
 - Teardown checklist
@@ -373,4 +373,4 @@ State all assumptions about Azure region, subscription type, operating systems, 
 
 Prefer the simplest design that teaches the intended concepts. Do not introduce Kubernetes, microservices, multi-region replication, or enterprise-scale landing-zone complexity unless you can justify why this one-person learning lab needs it.
 
-End with a concise implementation checklist in dependency order.
+Include a concise implementation checklist in dependency order.

@@ -15,7 +15,7 @@ This spec turns PROMPT.md into a buildable plan. It records how I read the promp
 
 ### 1.1 What the prompt asks for (summary)
 
-A single, complete Markdown **tutorial** (not a deployment) that teaches a cost-conscious DevSecOps engineer to build, operate, break, repair, tear down, and rebuild a small Perforce-backed game build pipeline on Azure. It has two equal goals: learning **Perforce administration** and preparing for **AZ-104**. Everything must be Terraform IaC and configuration as code (see §1.5), with full file contents, cost estimates checked against official sources, and an AZ-104 coverage matrix.
+A complete **tutorial repository** (not a deployment): Markdown lessons in numbered phase folders, alongside the working lab files they teach, that teaches a cost-conscious DevSecOps engineer to build, operate, break, repair, tear down, and rebuild a small Perforce-backed game build pipeline on Azure. It has two equal goals: learning **Perforce administration** and preparing for **AZ-104**. Everything must be Terraform IaC and configuration as code (see §1.5), with every important file present in full in the repository, cost estimates checked against official sources, and an AZ-104 coverage matrix.
 
 ### 1.2 Strengths of the prompt
 
@@ -28,7 +28,7 @@ A single, complete Markdown **tutorial** (not a deployment) that teaches a cost-
 
 | # | Issue in the prompt | Risk if ignored | Resolution (decision) |
 |---|---|---|---|
-| C1 | It asks for **one Markdown tutorial** that also holds the **complete contents of every important file**. | The document runs to many thousands of lines. Copy-paste errors and drift between the prose and the code are likely, and inline code can't be linted. | Write every file as a **real file** in a companion repository tree (`lab-repo/`) and lint and test it locally. Then **generate** `TUTORIAL.md` with a build script that inlines each file verbatim at a marker. One source of truth, and the code shown in the tutorial is the code that was validated. |
+| C1 | Lessons explain files that live elsewhere in the repository (`terraform/`, `config/`, `scripts/`, `game/`). | Lesson text drifts from the files it describes: wrong paths, stale snippets, files no lesson ever explains. | Lessons **link** to the real files (relative links, with line anchors where useful) and quote only short excerpts. A docs check (§10) fails on broken relative links, on any important file that no lesson links to, and on quoted excerpts that no longer match their source file. One source of truth: the code a lesson points at is the code that was validated. |
 | C2 | "Make complete teardown the normal end of every lab session" vs. "resources persistent between lab sessions". | If everything is deleted every time, Perforce history is lost between sessions. If things persist, money is spent while idle. | **Two-tier lifecycle.** `rg-p4lab-core-*` is ephemeral and deleted every session. `rg-p4lab-persist-*` holds a single Standard_LRS storage account (backups + artifacts), costs cents per month, and is protected by a `CanNotDelete` lock. Two teardown modes: `-Mode Session` (core only) and `-Mode Full` (everything, plus purge of soft-deleted items, plus a zero-billable verification). Sample content can always be re-seeded from Git, so persistence is a convenience and never a requirement. |
 | C3 | "Verify current pricing against official documentation", but there's no access to the user's subscription. | Made-up or stale prices. | Get prices from the **Azure Retail Prices API** (`https://prices.azure.com/api/retail/prices`, public, no auth). Record the query, the date, the region, and the currency. Mark every number as *region and agreement dependent, retrieved on YYYY-MM-DD*. Never quote a price without a source. |
 | C4 | "Do not build or deploy the system yourself." | Untested IaC. | Validation is **offline only**: `terraform fmt -check`, `terraform init -backend=false` + `terraform validate`, tflint (azurerm ruleset) if obtainable, PSScriptAnalyzer, Python unit tests for the sample game, YAML parsing, and a dry-run harness. `terraform plan`/`apply` are **instructions to the learner**, never run by me. The tutorial must say plainly that the code was statically validated but not deployed by the author. |
@@ -93,19 +93,23 @@ A single, complete Markdown **tutorial** (not a deployment) that teaches a cost-
 
 ## 2. Deliverables
 
-All under this working directory:
+This repository **is** the tutorial and the lab. The learner clones it (or copies it to their own remote) and works through it phase by phase. Modeled on the LearnAzureByGrinding layout: numbered folders, one lesson per folder, exercises as subfolders, answers kept apart.
 
 | Path | Description |
 |---|---|
-| `SPEC.md` | This document (living plan). |
-| `TUTORIAL.md` | **The primary deliverable.** One generated Markdown tutorial meeting every PROMPT.md output requirement. |
-| `lab-repo/` | The complete companion Git repository the tutorial describes. The learner copies it into their own Git remote. Every file in it appears in full in TUTORIAL.md. |
-| `lab-repo/tools/Build-Tutorial.ps1` | Builds `TUTORIAL.md` from `docs/tutorial-src/*.md` plus inlined repo files (`<!-- include: path -->` markers). |
+| `README.md` | Front door and **course map**: what the lab is, safety rules, prerequisites, and an ordered table linking every phase lesson, with time and cost per phase. Serves as the table of contents. |
+| `phases/pNN-<topic>/LESSON.md` | **The tutorial itself**, one lesson per phase (§5), each small enough for one sitting. |
+| `phases/pNN-<topic>/eNN-<task>/README.md` | Hands-on exercises inside a phase (for example, lock a binary asset, resolve a conflict). Break/fix exercises also hold their `inject.ps1` / `repair.ps1`. |
+| `reference/` | Material shared across phases: architecture and inventory, cost model, access options, AZ-104 coverage matrix, troubleshooting guide, checklists, final review questions, references, implementation checklist. |
+| `answers/pNN-<topic>/ANSWERS.md` | Answers to checkpoint questions and break/fix root causes. No lesson links here, so the learner tries first. |
+| `PROGRESS.md` | Learner's ledger: one row per phase and exercise, with date and evidence (command output, screenshot path, artifact URL). Template is committed; the learner fills it in. |
+| `terraform/`, `config/`, `cloud-init/`, `pipelines/`, `game/`, `scripts/`, `tests/` | The working lab files (§4), in full. Lessons link to them. |
+| `SPEC.md`, `PROMPT.md` | This plan and its source prompt. |
 | `VALIDATION.md` | A record of every offline check run, with results, and a list of what wasn't verified (deployment-time behavior). |
 
 ---
 
-## 3. Target architecture (summary — the full Mermaid diagram goes in the tutorial)
+## 3. Target architecture (summary — the full Mermaid diagram goes in `reference/architecture.md`)
 
 ```
 Workstation (Win11, dynamic public IP)
@@ -143,11 +147,39 @@ Pipeline: parameter `CHANGELIST` (default = head) → p4 plugin `populate` with 
 
 ---
 
-## 4. Repository layout (planned `lab-repo/`)
+## 4. Repository layout (planned, repository root)
 
 ```
-lab-repo/
-├─ README.md
+Perforce-Azure-Project/
+├─ README.md                        # course map + safety rules (table of contents)
+├─ PROGRESS.md                      # learner ledger template
+├─ SPEC.md  PROMPT.md  VALIDATION.md
+├─ phases/
+│  ├─ p00-orientation/LESSON.md
+│  ├─ p01-tooling-and-state/LESSON.md
+│  ├─ …                             # one folder per phase in §5
+│  ├─ p08-game-and-assets/
+│  │  ├─ LESSON.md
+│  │  ├─ e01-lock-binary-asset/README.md
+│  │  ├─ e02-shelve-and-unshelve/README.md
+│  │  ├─ e03-integrate-dev-to-main/README.md
+│  │  └─ e04-resolve-a-conflict/README.md
+│  ├─ p14-failure-injection/
+│  │  ├─ LESSON.md
+│  │  └─ f01-p4-permissions/ … f08-storage/   # README.md + inject.ps1 + repair.ps1 each
+│  └─ p18-az104-review/LESSON.md
+├─ reference/
+│  ├─ architecture.md               # Mermaid diagram + resource inventory (9 columns)
+│  ├─ cost-model.md                 # hourly/daily/monthly, "bills when deallocated", pricing snapshot
+│  ├─ access-options.md             # NSG allowlist vs VPN vs Bastion vs JIT
+│  ├─ az104-coverage.md             # coverage matrix
+│  ├─ troubleshooting.md
+│  ├─ checklists/ (cost.md, teardown.md, rebuild.md, security-review.md)
+│  ├─ review-questions.md
+│  ├─ references.md
+│  ├─ implementation-checklist.md   # dependency order
+│  └─ pricing-snapshot.json         # dated Retail Prices API output
+├─ answers/pNN-<topic>/ANSWERS.md
 ├─ .gitignore                       # *.secret, *.pem, .env, out/, generated assets
 ├─ .tflint.hcl                      # azurerm ruleset
 ├─ terraform/
@@ -202,22 +234,17 @@ lab-repo/
 │  ├─ Test-LabHealth.ps1            # end-to-end verification
 │  ├─ Test-NoBillableResources.ps1
 │  ├─ Get-LabCostEstimate.ps1       # queries Retail Prices API
-│  └─ failures/ (Inject-*.ps1 / Repair-*.ps1 for each failure exercise)
-├─ tests/                           # offline validation (Pester + python unittest)
-├─ docs/
-│  ├─ tutorial-src/ 00-…19-*.md
-│  ├─ checklists/ (cost, teardown, rebuild, security-review)
-│  └─ az104-coverage.md
-└─ tools/Build-Tutorial.ps1
+│  └─ Test-Docs.ps1                 # link check, orphan-file check, excerpt-drift check, placeholder check
+└─ tests/                           # offline validation (Pester + python unittest)
 ```
 
 ---
 
-## 5. Tutorial structure (`TUTORIAL.md`)
+## 5. Tutorial structure (`phases/`)
 
-Front matter: title, verification date, assumptions table, **safety rules** (teardown at the end of every session, budget, no secrets in Git), how to read the tutorial, TOC.
+The root `README.md` holds the title, verification date, assumptions table, **safety rules** (teardown at the end of every session, budget, no secrets in Git), how to use the repository, and the ordered course map linking each phase. Each lesson opens with an advance organizer (what you already know, what you'll be able to do after), links back to the course map and forward to the next phase, and links to the `reference/` pages it relies on instead of repeating them.
 
-Phases (reordered from the prompt for dependencies; all underlying work kept):
+Phases (one folder each, reordered from the prompt for dependencies; all underlying work kept):
 
 | # | Phase | Notes |
 |---|---|---|
@@ -240,9 +267,9 @@ Phases (reordered from the prompt for dependencies; all underlying work kept):
 | 16 | Complete teardown | Session vs Full, zero-billable verification |
 | 17 | Clean rebuild from source control | Timed, checklist-driven |
 | 18 | AZ-104 review and portfolio | Coverage matrix, evidence capture |
-| Appx | Troubleshooting guide, teardown checklist, rebuild checklist, cost checklist, final review questions, references, implementation checklist (dependency order) | |
+| `reference/` | Troubleshooting guide, teardown/rebuild/cost/security checklists, final review questions, references, implementation checklist (dependency order) | Linked from the lessons that use them |
 
-**Every phase** uses the 14-element template from PROMPT.md, in this order: Goal · AZ-104 objectives · Perforce concepts · Prerequisites · Time · Phase cost · Files · Commands · Expected output · Verification · Explanation · Troubleshooting · Checkpoint questions · Cleanup. Important commands get a **🔮 Predict** callout before them and an **✅ Explain/Verify** callout after. Steps that create public exposure, grant elevated permissions, or weaken security get a **⚠️ SECURITY** flag with a verification command.
+**Every phase `LESSON.md`** uses the 14-element template from PROMPT.md, in this order: Goal · AZ-104 objectives · Perforce concepts · Prerequisites · Time · Phase cost · Files · Commands · Expected output · Verification · Explanation · Troubleshooting · Checkpoint questions (answers in `answers/`) · Cleanup. Important commands get a **🔮 Predict** callout before them and an **✅ Explain/Verify** callout after. Steps that create public exposure, grant elevated permissions, or weaken security get a **⚠️ SECURITY** flag with a verification command.
 
 ---
 
@@ -328,8 +355,8 @@ Tools available locally (checked 2026-12-05): Azure CLI 2.91.0, Terraform 1.9.8 
 | Bash | `bash -n` on every `.sh`; shellcheck if obtainable |
 | cloud-init / JCasC YAML | YAML parse; cloud-init `#cloud-config` header check; size < 64 KB after base64 |
 | Sample game | `python -m unittest` and `python tools/build.py` produce a zip plus `build-info.json` |
-| Tutorial | Includes resolve; every repo file is referenced at least once; TOC anchors valid; Mermaid blocks parse (via `@mermaid-js/mermaid-cli` if installable, otherwise a syntax review); no `TODO`/`insert` placeholders except deliberately marked `<<YOU SUPPLY: …>>` values |
-| Secrets | Regex scan of `lab-repo/` for keys, passwords, connection strings |
+| Lessons and docs | `scripts/Test-Docs.ps1`: every relative link resolves; every important lab file is linked by at least one lesson; quoted excerpts match their source; the course map lists every phase folder in order; Mermaid blocks parse (via `@mermaid-js/mermaid-cli` if installable, otherwise a syntax review); no `TODO`/`insert` placeholders except deliberately marked `<<YOU SUPPLY: …>>` values |
+| Secrets | Regex scan of the whole repository for keys, passwords, connection strings |
 
 What can't be verified without a subscription, and is listed as such in VALIDATION.md and the tutorial: `terraform plan`/`apply` against real Azure, actual cloud-init runtime behavior, plugin runtime behavior, real prices on the learner's agreement, and quotas.
 
@@ -346,18 +373,18 @@ Kubernetes, microservices, multi-region or replicas (P4 edge/commit servers are 
 Status legend: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocked (see notes). Update the **Progress log** at the bottom with each change.
 
 ### Step 0 — Re-verify facts (gate for everything else)
-- [ ] 0.1 Fetch the AZ-104 study guide; record the "skills as of" date, domains, weights, and objective text → `docs/az104-coverage.md` skeleton
+- [ ] 0.1 Fetch the AZ-104 study guide; record the "skills as of" date, domains, weights, and objective text → `reference/az104-coverage.md` skeleton
 - [ ] 0.2 Confirm the P4 Server current GA version, apt repo, package name, configure script, and free-tier terms
 - [ ] 0.3 Confirm the Jenkins LTS version, Java requirement, and plugin IDs/versions (p4, configuration-as-code, job-dsl, workflow-aggregator, ssh-slaves, azure-keyvault, audit-trail)
 - [ ] 0.4 Confirm Basv2 availability in eastus2, Ubuntu 24.04 and Windows Server image URNs, current Terraform CLI and azurerm 4.x versions, and the azurerm resource for each Azure service (note any gaps needing `azapi`)
 - [ ] 0.5 Confirm default outbound access behavior, Bastion SKU capabilities, JIT/Defender requirement, Backup soft-delete behavior, KV/LAW soft delete
-- [ ] 0.6 Pull prices via the Retail Prices API → `docs/pricing-snapshot.json` (dated)
+- [ ] 0.6 Pull prices via the Retail Prices API → `reference/pricing-snapshot.json` (dated)
 
 ### Step 1 — Repository skeleton and tooling
-- [ ] 1.1 Create the `lab-repo/` tree, README, .gitignore (`.terraform/`, `*.tfstate*`, `tfplan`), .tflint.hcl
+- [ ] 1.1 Create the repository tree (`phases/`, `reference/`, `answers/`, lab folders), README course-map skeleton, PROGRESS.md template, .gitignore (`.terraform/`, `*.tfstate*`, `tfplan`), .tflint.hcl
 - [ ] 1.4 `Initialize-TfState.ps1` (idempotent state RG + storage + container, Entra auth, versioning)
 - [ ] 1.2 `Test-Preflight.ps1` (tools, versions, login, providers, quota, SKU availability)
-- [ ] 1.3 `tools/Build-Tutorial.ps1` (include resolver + placeholder checker) — built early so chapters can be generated incrementally
+- [ ] 1.3 `scripts/Test-Docs.ps1` (links, orphan files, excerpt drift, placeholders) — built early so each lesson is checked as it lands
 
 ### Step 2 — Terraform: persist stack and governance
 - [ ] 2.1 `terraform/persist/` (versions, azurerm backend, providers with `features {}` soft-delete settings, variables with validation)
@@ -402,7 +429,7 @@ Status legend: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blo
 - [ ] 7.4 Linux agent cloud-init; Windows agent `install-agent.ps1`
 - [ ] 7.5 YAML/Groovy sanity checks
 
-### Step 8 — Failure injection and repair
+### Step 8 — Failure injection and repair (`phases/p14-failure-injection/fNN-*/`: README + inject.ps1 + repair.ps1)
 - [ ] 8.1 P4 connection/permission failure (protections change / expired ticket / NSG)
 - [ ] 8.2 Failed sync (bad changelist / workspace limit / disk full simulation)
 - [ ] 8.3 Compile/script failure (syntax error submitted to a dev stream)
@@ -411,20 +438,20 @@ Status legend: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blo
 - [ ] 8.6 Extra: networking (IP changed), identity (MI role missing on KV), storage (lifecycle/soft delete)
 
 ### Step 9 — Tutorial content
-- [ ] 9.1 Front matter, assumptions, safety rules, TOC
-- [ ] 9.2 Mermaid architecture diagram + resource inventory table (9 columns) + cost tables + "bills when deallocated" table + access option comparison
-- [ ] 9.3 Phases 0–6
-- [ ] 9.4 Phases 7–11
-- [ ] 9.5 Phases 12–15
-- [ ] 9.6 Phases 16–18
-- [ ] 9.7 Appendices: troubleshooting guide, teardown/rebuild/cost/security checklists, final review questions, references, implementation checklist
-- [ ] 9.8 AZ-104 coverage matrix (objective · where practiced · resources · evidence · gaps)
+- [ ] 9.1 Root `README.md`: assumptions, safety rules, course map; `PROGRESS.md` template
+- [ ] 9.2 `reference/architecture.md` (Mermaid diagram + 9-column inventory), `reference/cost-model.md`, `reference/access-options.md`
+- [ ] 9.3 `phases/p00`–`p06` lessons + exercises + answers
+- [ ] 9.4 `phases/p07`–`p11` lessons + exercises + answers
+- [ ] 9.5 `phases/p12`–`p15` lessons + break/fix exercises + answers
+- [ ] 9.6 `phases/p16`–`p18` lessons + answers
+- [ ] 9.7 Remaining `reference/` pages: troubleshooting, checklists, review questions, references, implementation checklist
+- [ ] 9.8 `reference/az104-coverage.md` (objective · where practiced · resources · evidence · gaps)
 
-### Step 10 — Assembly and QA
-- [ ] 10.1 Generate `TUTORIAL.md`; zero unresolved includes or placeholders
+### Step 10 — QA
+- [ ] 10.1 `Test-Docs.ps1` clean: no broken links, orphan files, drifted excerpts or placeholders
 - [ ] 10.2 Full offline validation suite → `VALIDATION.md`
-- [ ] 10.3 Walk through PROMPT.md line by line against TUTORIAL.md (requirements traceability table appended to VALIDATION.md)
-- [ ] 10.4 Walk through the acceptance criteria (§8) against the tutorial steps
+- [ ] 10.3 Walk through PROMPT.md line by line against the repository (requirements traceability table appended to VALIDATION.md)
+- [ ] 10.4 Walk through the acceptance criteria (§8) against the phase lessons
 - [ ] 10.5 Final secret scan; final read-through for consistency (names, IPs, ports, versions)
 
 ### Progress log
@@ -433,3 +460,4 @@ Status legend: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blo
 |---|---|---|
 | 2026-12-05 | — | PROMPT.md evaluated; SPEC.md created; initial fact checks recorded in §9. |
 | 2026-12-05 | — | IaC set to **Terraform** (azurerm) throughout: added §1.5 (requirement mapping, remote state, bootstrap, two stacks); updated the repo layout, validation, sources and build steps 0–4. |
+| 2026-12-05 | — | Tutorial is a multi-file repository (numbered `phases/` folders with lessons and exercises, `reference/`, `answers/`, `PROGRESS.md`), not one generated Markdown file. Dropped the `TUTORIAL.md` generator; added `Test-Docs.ps1`. |
