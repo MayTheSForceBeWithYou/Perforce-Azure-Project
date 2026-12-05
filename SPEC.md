@@ -1,0 +1,411 @@
+# SPEC — Perforce-on-Azure Game Build Lab Tutorial
+
+| | |
+|---|---|
+| Source prompt | [PROMPT.md](PROMPT.md) |
+| Spec created | 2026-12-05 |
+| Status | **Planning complete — build not started** (see [§12 Build Plan](#12-build-plan-living-checklist)) |
+| Owner of execution | Claude (authoring only — never deploys to the user's subscription) |
+
+This spec turns PROMPT.md into a buildable plan. It records how I read the prompt, the conflicts and gaps I found, the design decisions that settle them, what the deliverable must contain, and how each part will be checked. §12 is the step-by-step plan. I'll update it as work progresses.
+
+---
+
+## 1. Prompt evaluation
+
+### 1.1 What the prompt asks for (summary)
+
+A single, complete Markdown **tutorial** (not a deployment) that teaches a cost-conscious DevSecOps engineer to build, operate, break, repair, tear down, and rebuild a small Perforce-backed game build pipeline on Azure. It has two equal goals: learning **Perforce administration** and preparing for **AZ-104**. Everything must be IaC (Bicep) and configuration as code, with full file contents, cost estimates checked against official sources, and an AZ-104 coverage matrix.
+
+### 1.2 Strengths of the prompt
+
+- Clear audience, so the tutorial can skip Git, shell, and CI basics.
+- Concrete acceptance criteria (§"Acceptance criteria") that can be turned straight into a verification checklist.
+- A required per-phase template (14 elements) and a learning rhythm (Predict → Run → Verify → Break → Diagnose → Repair → Explain).
+- Explicit cost and security guardrails, with expensive services ruled out by default.
+
+### 1.3 Conflicts, ambiguities and risks, and how this spec resolves them
+
+| # | Issue in the prompt | Risk if ignored | Resolution (decision) |
+|---|---|---|---|
+| C1 | It asks for **one Markdown tutorial** that also holds the **complete contents of every important file**. | The document runs to many thousands of lines. Copy-paste errors and drift between the prose and the code are likely, and inline code can't be linted. | Write every file as a **real file** in a companion repository tree (`lab-repo/`) and lint and test it locally. Then **generate** `TUTORIAL.md` with a build script that inlines each file verbatim at a marker. One source of truth, and the code shown in the tutorial is the code that was validated. |
+| C2 | "Make complete teardown the normal end of every lab session" vs. "resources persistent between lab sessions". | If everything is deleted every time, Perforce history is lost between sessions. If things persist, money is spent while idle. | **Two-tier lifecycle.** `rg-p4lab-core-*` is ephemeral and deleted every session. `rg-p4lab-persist-*` holds a single Standard_LRS storage account (backups + artifacts), costs cents per month, and is protected by a `CanNotDelete` lock. Two teardown modes: `-Mode Session` (core only) and `-Mode Full` (everything, plus purge of soft-deleted items, plus a zero-billable verification). Sample content can always be re-seeded from Git, so persistence is a convenience and never a requirement. |
+| C3 | "Verify current pricing against official documentation", but there's no access to the user's subscription. | Made-up or stale prices. | Get prices from the **Azure Retail Prices API** (`https://prices.azure.com/api/retail/prices`, public, no auth). Record the query, the date, the region, and the currency. Mark every number as *region and agreement dependent, retrieved on YYYY-MM-DD*. Never quote a price without a source. |
+| C4 | "Do not build or deploy the system yourself." | Untested IaC. | Validation is **offline only**: `az bicep build` and `az bicep lint`, PSScriptAnalyzer, Python unit tests for the sample game, YAML parsing, and a dry-run harness. `what-if` and deployment are **instructions to the learner**, never run by me. The tutorial must say plainly that the code was statically validated but not deployed by the author. |
+| C5 | No inbound exposure to the internet, but VMs need outbound internet (apt, Perforce and Jenkins package repos). From 31 Mar 2026, **new VNets default to private subnets** (no default outbound access) when using API ≥ 2025-07-01. | VMs can't install packages, and cloud-init fails silently. | Explicit outbound through a **Standard public IP per VM** (≈ cents per hour) with an NSG that **denies all inbound except the workstation /32**. Weighed against a NAT Gateway (fixed hourly charge plus data processing, more expensive for a 1-person lab). Set `defaultOutboundAccess: false` on subnets explicitly and teach why. *Verify against the current "default outbound access" doc during the build.* |
+| C6 | The secure access comparison includes **JIT** and **Bastion**. | JIT needs **Defender for Servers Plan 2** (billed per server-hour). The Bastion Developer SKU can't tunnel arbitrary ports such as 1666, and other Bastion SKUs bill hourly. | **Primary approach: NSG allowlist of the workstation public IP**, refreshed by an idempotent `Update-AccessIp.ps1` that redeploys only the NSG rule parameter. Jenkins UI is **never public**: it's reached through an SSH tunnel. P4 uses `ssl:` on 1666. The tutorial includes a comparison table (NSG allowlist / P2S VPN / Bastion Developer, Basic, Standard / JIT / third-party overlay). JIT and Bastion are optional exercises with their own teardown. |
+| C7 | "Azure Backup or a lower-cost alternative." Recovery Services vaults have **soft delete** on by default, which blocks resource group deletion for up to 14 days. | Teardown fails, and protected-instance charges continue. | **Primary: Perforce-native backup** (checkpoint, journal rotation, archive tarball) uploaded to Blob using the VM's managed identity, plus a **managed disk incremental snapshot** exercise. **Azure Backup is optional (AZ-104)** with a scripted teardown: stop protection, delete backup data, handle soft-deleted items, then delete the vault. |
+| C8 | Key Vault soft delete is mandatory, and Log Analytics workspaces also soft-delete. | Redeploying with the same name fails (name already exists in a deleted state). | Purge protection is **off** (lab only, flagged as a security trade-off). Full teardown runs `az keyvault purge` and force-deletes the workspace. Names include a deterministic `uniqueString()` suffix. The rebuild checklist checks for soft-deleted leftovers. |
+| C9 | Perforce free tier: **5 users / 20 workspaces** (confirmed on perforce.com; P4 is the former Helix Core). The Jenkins p4 plugin creates **one workspace per job × node × executor**. | The workspace limit is exceeded silently, and server behavior degrades (an older doc mentions a 1,000-file cap, *unverified, mark it so*). | Budget the licenses: users `p4admin`, `svc-jenkins`, `dev1`, `artist1` (4 of 5, one spare for the permissions failure exercise). Workspace names use a fixed template with executors = 1 per agent. A `Remove-StaleWorkspaces` admin script and a `p4 license -u` check appear in every phase that creates workspaces. The tutorial shows the workspace count budget. |
+| C10 | Product rebrand: **Helix Core → "P4"** (P4 Server, P4V, and so on, per the 2025.2 release notes). Package names and documentation URLs may have changed. | Broken install commands and dead links. | Use the new names with "(formerly Helix Core / helix-p4d)" on first mention. Verify the current apt repo, the package name, and the configure script against package.perforce.com during the build. Pin the server version (target **2025.2**, or newer if it's GA on the verification date). |
+| C11 | Jenkins: the current LTS line is **2.580.x** (Oct 2026). **Java 17 support was dropped** as of 2.555. | Install fails on the wrong JDK. | Target Jenkins LTS 2.580.x on **Java 21 (OpenJDK)**, with a pinned `plugins.txt`. Verify the newest LTS on the verification date. |
+| C12 | "At least one Linux agent and, if cost-effective, one Windows agent." | Windows license plus memory raises cost. | The Windows agent is **off by default** (`deployWindowsAgent=false`), deployed only for its exercise, and has its own teardown. Hourly cost is shown side by side with Linux. |
+| C13 | Subscription quotas. Free trial subscriptions cap regional vCPUs (commonly 4). Three Linux VMs × 2 vCPU = 6. | Deployment fails at quota. | Assumption: **Pay-As-You-Go** subscription. A preflight script checks `az vm list-usage` against the required vCPUs per family and fails clearly. Mark quota values as subscription specific. |
+| C14 | "Ansible" is listed, but the learner's workstation is Windows. An Ansible control node needs WSL or Linux. | An extra toolchain just for configuration. | **cloud-init** (OS bootstrap, packages, disk mount, non-secret config) plus **idempotent bash scripts in the repo** pushed and run over SSH (`scp` / `ssh` from PowerShell 7, the built-in Windows OpenSSH). Explain why this is simpler than Ansible for 3–4 hosts, and name Ansible as the next step at scale. No secrets in `customData` (it's readable through the VM model). Secrets are fetched at runtime from Key Vault via IMDS and the managed identity. |
+| C15 | AZ-104 objectives that don't fit naturally (App Service, ACI/ACR, Container Apps, Load Balancer, VNet peering, Azure Files/File Sync, SSPR, management groups, and others). | Forcing services into the design, or gaps going unreported. | Natural optional fits get **optional exercises with their own teardown**: VMSS or ACI ephemeral build agents, VNet peering to a "studio branch" VNet, Azure Files share, JIT, Bastion, Azure Backup, a custom RBAC role, Entra group. Everything else is listed honestly as a **gap needing separate study** in the coverage matrix. |
+| C16 | AZ-104 skills outline version. Third-party sources cite a **17 Apr 2026** update with 5 domains. | Mapping to a stale outline. | Get the live study guide from learn.microsoft.com during the build. Record its "skills measured as of" date in the tutorial. Map phases to that exact outline wording. |
+| C17 | The prompt mentions **Unicode and case-sensitivity** but sets no choice. These are effectively irreversible after first use. | Corrupted or ambiguous assets for mixed Windows and Linux clients. | Decision: **Unicode-mode server** (`p4d -xi`, `P4CHARSET=utf8`) and **case-insensitive** (`-C1`) on Linux, the common choice for game studios with Windows artists and engines. Explain the trade-offs and why both must be set before any data exists. Verify that the Jenkins p4 plugin charset configuration works with it. |
+| C18 | Budgets: subscription-scope budgets need a subscription-scope deployment. Budget alerts are evaluated with a delay of hours, not real time. | A false sense of protection. | Deploy budgets at **resource group scope** (core and persist), plus an optional subscription budget. Teach the delay explicitly. Auto-shutdown (`Microsoft.DevTestLab/schedules`) is the real-time guard, and teardown is the real guard. |
+
+### 1.4 Things the prompt doesn't specify, and my assumptions
+
+| Area | Assumption (stated in the tutorial; the learner can change it) |
+|---|---|
+| Azure region | `eastus2` by default (wide SKU availability, typically low price). One parameter. Prices and SKUs are marked as region dependent. |
+| Subscription | Pay-As-You-Go, the learner is **Owner** (needed for role assignments and policy). This elevated right is flagged. |
+| Workstation | Windows 11, PowerShell 7.x, Azure CLI ≥ 2.91 with Bicep via `az bicep install`, Git, VS Code, Windows OpenSSH client, optional P4V. |
+| Server OS | Ubuntu Server 24.04 LTS (Gen2) for all Linux VMs. Windows Server 2025 Datacenter Azure Edition (smallest image) for the optional agent. *Verify images with `az vm image list` at build time.* |
+| VM sizes (initial, verify availability and price) | P4 server **Standard_B2als_v2** (2 vCPU / 4 GiB); Jenkins controller **Standard_B2als_v2**; Linux agent **Standard_B2als_v2** (or B2ats_v2 1 GiB if testing shows it's enough); Windows agent **Standard_B2as_v2** (8 GiB). All Basv2 (AMD burstable). |
+| Disks | Standard SSD LRS OS disks; one Standard SSD **32 GiB data disk** on the P4 server (`/p4`, with depots, metadata, journal and logs as subdirectories, and the production best practice of separate volumes explained). |
+| Perforce | P4 Server 2025.2+ (latest GA on the verification date), free tier, `ssl:1666`. |
+| Jenkins | LTS 2.580.x+, Java 21, JCasC, plugins pinned. |
+| Build system | **Jenkins**, chosen because Perforce maintains the official `p4` plugin, it's free, it's widely used in game studios, and JCasC makes it reproducible. Alternatives considered: TeamCity (free tier limits, P4 support is good but the config-as-code story is Kotlin DSL), GitHub Actions or Azure Pipelines (no first-class P4 checkout), Unreal Horde (engine-specific). |
+| Sample game | Pure **Python 3 standard library** (no pip needed): game logic, JSON config, `unittest` tests, `compileall` as the "compile" step, deterministic generated binary assets (PNG, WAV, `.level` blobs of 1–5 MB), and a `build.py` that writes `build-info.json` and a zip. It runs the same on the Linux and Windows agents. |
+| Artifact store | Azure Blob (persist RG), **Entra auth only** (`allowSharedKeyAccess=false`), access through the agent's managed identity. Firewall: VNet service endpoint plus the workstation IP. No private endpoint (per-hour cost), which is explained as the production alternative. |
+| DNS | **Azure Private DNS zone** `p4lab.internal` with VM auto-registration (AZ-104 DNS), plus a public IP **DNS label** for the workstation-facing P4 endpoint. |
+| Monitoring | Log Analytics (PerGB2018, 30-day retention, **daily cap**), Azure Monitor Agent plus a Data Collection Rule (syslog, perf counters, P4 server log as a custom text log), diagnostic settings for Key Vault and Storage, an action group with email, metric and activity-log alerts. |
+| Secrets | Generated locally with a CSPRNG in PowerShell, written straight to Key Vault (never echoed or written to disk or history). VMs and Jenkins read them through their managed identity. Rotation and destruction scripts are provided. |
+
+---
+
+## 2. Deliverables
+
+All under this working directory:
+
+| Path | Description |
+|---|---|
+| `SPEC.md` | This document (living plan). |
+| `TUTORIAL.md` | **The primary deliverable.** One generated Markdown tutorial meeting every PROMPT.md output requirement. |
+| `lab-repo/` | The complete companion Git repository the tutorial describes. The learner copies it into their own Git remote. Every file in it appears in full in TUTORIAL.md. |
+| `lab-repo/tools/Build-Tutorial.ps1` | Builds `TUTORIAL.md` from `docs/tutorial-src/*.md` plus inlined repo files (`<!-- include: path -->` markers). |
+| `VALIDATION.md` | A record of every offline check run, with results, and a list of what wasn't verified (deployment-time behavior). |
+
+---
+
+## 3. Target architecture (summary — the full Mermaid diagram goes in the tutorial)
+
+```
+Workstation (Win11, dynamic public IP)
+   │  ssh:22 (all mgmt), ssl:1666 (P4) — allowed only from <myIp>/32
+   ▼
+┌──────────── rg-p4lab-core-<env> (EPHEMERAL) ────────────────────────────┐
+│ vnet-p4lab 10.40.0.0/16  (defaultOutboundAccess=false on all subnets)   │
+│  ├─ snet-p4     10.40.1.0/24  vm-p4-01  (P4 Server, /p4 data disk)  PIP │
+│  ├─ snet-build  10.40.2.0/24  vm-jenkins-01 (controller, 0 executors) PIP│
+│  │                            vm-agent-lx-01 (Linux agent)  PIP(out only)│
+│  │                            vm-agent-win-01 (optional)    PIP(out only)│
+│  NSGs + ASGs (asg-p4, asg-jenkins, asg-agents)                           │
+│ Private DNS zone p4lab.internal (auto-registration)                      │
+│ Key Vault kv-p4lab-<suffix> (RBAC mode)                                  │
+│ Log Analytics + DCR + action group + alerts                              │
+│ Budget (RG scope), auto-shutdown schedules, Azure Policy assignments    │
+└──────────────────────────────────────────────────────────────────────────┘
+┌──────────── rg-p4lab-persist-<env> (PERSISTENT, CanNotDelete lock) ─────┐
+│ Storage st p4lab<suffix> (Standard_LRS, no shared key)                  │
+│   containers: p4-backups, artifacts, build-metadata                      │
+│   lifecycle: delete artifacts > 14d, backups > 30d; blob soft delete 7d  │
+│ Budget (RG scope)                                                        │
+└──────────────────────────────────────────────────────────────────────────┘
+```
+
+Identity flows:
+- `vm-p4-01` system MI → **Storage Blob Data Contributor** on `p4-backups` (container scope), **Key Vault Secrets User** on KV.
+- `vm-jenkins-01` system MI → **Key Vault Secrets User** (Azure Key Vault credentials provider for Jenkins).
+- `vm-agent-*` system MI → **Storage Blob Data Contributor** on `artifacts` and `build-metadata` only.
+- Learner → Owner (deploy), plus **Storage Blob Data Reader** on persist storage (download artifacts). A custom role "P4Lab VM Operator" (start/stop/deallocate) is an optional exercise.
+
+Perforce layout: stream depot `//game` with `//game/main` (mainline), `//game/dev-gameplay` (development), `//game/rel-1.0` (release). Groups `g-admins`, `g-devs`, `g-artists`, `g-build`. Protections give least privilege (`svc-jenkins` read-only on `//game/...` plus write to nothing). Typemap: `binary+l` for art/audio/level, `text` for code/config, `text+x` for scripts, `binary+S` (or similar) for generated outputs if stored. Triggers: `change-submit` policy check (reject disallowed extensions and empty descriptions) and `change-commit` notify Jenkins (`/p4/change` on the p4 plugin, private VNet only).
+
+Pipeline: parameter `CHANGELIST` (default = head) → p4 plugin `populate` with `pin` → `build.py` (compile, test, package) → `build-info.json` (changelist, build number, timestamp, agent, result, stream, git-free provenance) → `az storage blob upload --auth-mode login` through the agent's MI → archived in Jenkins → status reported. A label (`rel-1.0-build-<n>`) or `p4 tag` marks release builds.
+
+---
+
+## 4. Repository layout (planned `lab-repo/`)
+
+```
+lab-repo/
+├─ README.md
+├─ .gitignore                       # *.secret, *.pem, .env, out/, generated assets
+├─ bicepconfig.json                 # linter rules (errors on secure-param defaults, etc.)
+├─ infra/
+│  ├─ main.bicep                    # RG-scope orchestration of core resources
+│  ├─ persist.bicep                 # persist RG: storage, lock, budget
+│  ├─ subscription.bicep            # targetScope=subscription: RGs, policy assignments, optional sub budget
+│  ├─ modules/
+│  │  ├─ network.bicep              # vnet, subnets, NSGs, ASGs, public IPs
+│  │  ├─ dns.bicep                  # private DNS zone + vnet link
+│  │  ├─ keyvault.bicep
+│  │  ├─ monitoring.bicep           # LAW, DCRs, action group, alerts
+│  │  ├─ vm-linux.bicep             # reusable Linux VM (cloud-init, MI, AMA, auto-shutdown)
+│  │  ├─ vm-windows.bicep           # optional agent
+│  │  ├─ rbac.bicep                 # role assignments (scoped)
+│  │  ├─ storage.bicep
+│  │  └─ budget.bicep
+│  ├─ params/
+│  │  ├─ lab.bicepparam             # environment values; no secrets
+│  │  └─ lab.persist.bicepparam
+│  └─ optional/                     # each with own deploy + teardown
+│     ├─ backup-vault.bicep
+│     ├─ bastion-developer.bicep
+│     ├─ peering-branch.bicep
+│     ├─ files-share.bicep
+│     └─ custom-role.bicep
+├─ cloud-init/
+│  ├─ p4.yaml
+│  ├─ jenkins.yaml
+│  └─ agent-linux.yaml
+├─ config/
+│  ├─ p4/
+│  │  ├─ install-p4d.sh             # idempotent: repo, package, init (-xi -C1), ssl, systemd
+│  │  ├─ seed-p4.sh                 # applies specs below via `p4 ... -i`
+│  │  ├─ specs/ (depot-game.txt, stream-*.txt, group-*.txt, user-*.txt, protect.txt, typemap.txt, triggers.txt)
+│  │  ├─ triggers/ (check-submit.py, notify-jenkins.sh)
+│  │  ├─ backup/ (p4-checkpoint.sh, p4-backup-upload.sh, p4-restore.sh, systemd timer/unit)
+│  │  └─ admin/ (remove-stale-workspaces.sh, license-report.sh, rotate-svc-password.sh)
+│  ├─ jenkins/
+│  │  ├─ install-jenkins.sh
+│  │  ├─ plugins.txt                # pinned
+│  │  ├─ casc/jenkins.yaml          # JCasC: security realm, agents, credentials via KV, p4 config, job DSL
+│  │  └─ jobs/game-build.groovy     # Job DSL seed
+│  └─ windows-agent/install-agent.ps1
+├─ pipelines/Jenkinsfile            # also seeded into //game/main
+├─ game/                            # seed content imported into //game/main
+│  ├─ src/ tests/ config/ docs/ tools/build.py tools/gen_assets.py
+├─ scripts/                         # PowerShell 7 workstation entry points
+│  ├─ Deploy-Lab.ps1                # single deploy command (preflight → lint → what-if → deploy → configure → verify)
+│  ├─ Remove-Lab.ps1                # single teardown: -Mode Session|Full, -VerifyOnly
+│  ├─ Test-Preflight.ps1            # tools, login, quota, region SKU availability, providers
+│  ├─ Update-AccessIp.ps1
+│  ├─ New-LabSecrets.ps1 / Rotate-LabSecrets.ps1
+│  ├─ Invoke-Configure.ps1          # scp + ssh config scripts in order
+│  ├─ Test-LabHealth.ps1            # end-to-end verification
+│  ├─ Test-NoBillableResources.ps1
+│  ├─ Get-LabCostEstimate.ps1       # queries Retail Prices API
+│  └─ failures/ (Inject-*.ps1 / Repair-*.ps1 for each failure exercise)
+├─ tests/                           # offline validation (Pester + python unittest)
+├─ docs/
+│  ├─ tutorial-src/ 00-…19-*.md
+│  ├─ checklists/ (cost, teardown, rebuild, security-review)
+│  └─ az104-coverage.md
+└─ tools/Build-Tutorial.ps1
+```
+
+---
+
+## 5. Tutorial structure (`TUTORIAL.md`)
+
+Front matter: title, verification date, assumptions table, **safety rules** (teardown at the end of every session, budget, no secrets in Git), how to read the tutorial, TOC.
+
+Phases (reordered from the prompt for dependencies; all underlying work kept):
+
+| # | Phase | Notes |
+|---|---|---|
+| 0 | Orientation, architecture, budget, safety rules, cost inventory | Mermaid diagram, resource inventory table (all 9 required columns), cost tables |
+| 1 | Repo and local tooling | Preflight script, bicepconfig, Git hygiene |
+| 2 | Identity, governance, RGs, tags, policy, budgets | `subscription.bicep`, lock on persist |
+| 3 | Persistent storage and Key Vault, secret generation | Prompt's phase 5 moved earlier: secrets must exist before VMs |
+| 4 | Network, NSG/ASG, DNS, secure access | Includes the access option comparison and `Update-AccessIp` |
+| 5 | P4 server VM and managed disks | |
+| 6 | P4 install via config as code | Server root, journal, checkpoint, unicode/case, TLS, logs |
+| 7 | Depots, streams, users, groups, protections, typemaps, triggers | |
+| 8 | Sample game and binary asset workflow | Changelists, locking, shelving, branching, integrate, resolve conflict, labels |
+| 9 | Jenkins controller and agents | JCasC, KV credential provider, SSH agent (Linux), inbound WebSocket agent (Windows, optional) |
+| 10 | P4 → Jenkins pipeline | Pinned changelist, trigger, polling fallback |
+| 11 | Artifact publication and provenance | Download plus prove the changelist from the workstation |
+| 12 | Monitoring, logging, alerts | |
+| 13 | Backup, checkpoint, restore, DR, disk snapshots | Optional Azure Backup |
+| 14 | Failure injection (≥ 5 scenarios + network/identity/storage) | Where to look, evidence, root cause, repair |
+| 15 | Security review and least privilege hardening | Exposure verification script |
+| 16 | Complete teardown | Session vs Full, zero-billable verification |
+| 17 | Clean rebuild from source control | Timed, checklist-driven |
+| 18 | AZ-104 review and portfolio | Coverage matrix, evidence capture |
+| Appx | Troubleshooting guide, teardown checklist, rebuild checklist, cost checklist, final review questions, references, implementation checklist (dependency order) | |
+
+**Every phase** uses the 14-element template from PROMPT.md, in this order: Goal · AZ-104 objectives · Perforce concepts · Prerequisites · Time · Phase cost · Files · Commands · Expected output · Verification · Explanation · Troubleshooting · Checkpoint questions · Cleanup. Important commands get a **🔮 Predict** callout before them and an **✅ Explain/Verify** callout after. Steps that create public exposure, grant elevated permissions, or weaken security get a **⚠️ SECURITY** flag with a verification command.
+
+---
+
+## 6. Cost model requirements
+
+- `Get-LabCostEstimate.ps1` queries the Retail Prices API for every metered SKU in the inventory (VM compute Linux and Windows, Standard SSD disks, Standard public IP, Log Analytics ingestion, Blob LRS hot storage and operations, Key Vault operations, Private DNS zone, snapshots, and the optional Backup protected instance, Bastion, NAT Gateway, Defender P2 for comparison).
+- Tutorial tables: per resource **hourly / daily / monthly (730 h)** if left running. Columns split compute, storage, networking, backup, monitoring, and public IP. A separate "**what still bills when deallocated**" table (disks, public IPs, storage, LAW retention, DNS zone, snapshots).
+- Every price is tagged with region, currency, retrieval date, and the API filter used. Free grants (for example the Log Analytics free allowance) are stated only if found in official docs, with a link.
+
+## 7. Security requirements → implementation map
+
+| Requirement | Implementation |
+|---|---|
+| Least-privilege RBAC | Container-scoped data roles, KV Secrets User only, no Contributor for MIs; optional custom VM Operator role |
+| Managed identities | System-assigned per VM; no service principals or keys |
+| Service accounts | P4 `svc-jenkins` (standard user, read-only protections, ticket-based login with a long timeout group); Jenkins SSH agent user `jenkins` with no sudo |
+| Protections | Explicit table in `specs/protect.txt` with a line-by-line explanation; `p4 protects -u` verification |
+| Key Vault | RBAC mode, public network restricted to workstation IP plus VNet; diagnostic logs to LAW |
+| SSH keys | ed25519 generated on the workstation (`~/.ssh/p4lab_ed25519`); public key passed as a parameter; password auth disabled; Jenkins → agent key generated and stored only in KV |
+| Restricted network | NSG allowlist /32; agents have no inbound from the internet; Jenkins only through an SSH tunnel; `Test-Exposure.ps1` lists every NSG rule with a source of `*`/`Internet` and fails if any exist |
+| P4 TLS | `ssl:1666`, self-signed cert generated on the server (`p4d -Gc`), fingerprint verified out of band (`p4 trust`); explains the trust-on-first-use risk |
+| Jenkins credentials | Azure Key Vault credentials provider plugin (MI); nothing in JCasC is secret |
+| Rotation | `Rotate-LabSecrets.ps1` (P4 svc password, Jenkins admin, agent SSH key), with steps to verify old credentials fail |
+| Audit | Activity log, KV diagnostics, P4 `P4AUDIT` / structured logs, Jenkins audit trail plugin |
+| No secrets in params/scripts/history/logs/Git | `@secure()` params only for SSH public keys/none; secrets read from KV at runtime; `.gitignore`; a pre-commit secret scan script (regex) in `tests/` |
+
+---
+
+## 8. Acceptance criteria → verification
+
+The PROMPT.md criteria, each mapped to a tutorial step **and** an observable check the learner runs (implemented in `Test-LabHealth.ps1` where it can be automated):
+
+| Criterion | Evidence |
+|---|---|
+| Deploy from Bicep | `Deploy-Lab.ps1` exit 0; `az deployment group show` provisioningState=Succeeded; second run shows what-if "no change" (idempotency) |
+| Configure P4 and Jenkins from version control | Rebuild produces identical `p4 depots/streams/groups/protect -o` output (diffed against `specs/`), JCasC "reload" shows no drift |
+| Secure connection | `p4 -p ssl:<fqdn>:1666 info` works from the workstation; `Test-NetConnection` from another IP (documented method) fails |
+| Changelists, locking, integrate, resolve | Scripted lab steps with expected `p4 opened` / `p4 fstat` output |
+| Build from a known changelist | Jenkins build N with `CHANGELIST=@<cl>`; `build-info.json.changelist == <cl>` |
+| Download artifact and prove provenance | `az storage blob download --auth-mode login` + `p4 describe -s <cl>` matches |
+| Diagnose failures | 5+ inject/repair scripts, each with documented evidence |
+| Backup and restore | Restore onto a fresh VM; `p4 verify -q //...` clean; counters match |
+| Explain in AZ-104 terms | Checkpoint questions plus coverage matrix |
+| Teardown and verify zero billable | `Remove-Lab.ps1 -Mode Full` then `Test-NoBillableResources.ps1` (Resource Graph query across the subscription for `tags.project=='p4lab'` plus soft-deleted KV/LAW checks) returns zero |
+| Rebuild from clean | Rebuild checklist, timed |
+
+---
+
+## 9. Verification sources to fetch during the build (no unverified facts)
+
+| Topic | Official source |
+|---|---|
+| AZ-104 skills measured | learn.microsoft.com/credentials/certifications/resources/study-guides/az-104 |
+| P4 free tier limits | perforce.com free version control page and license docs |
+| P4 install and packages | package.perforce.com; P4 Server admin guide (2025.2+) and release notes (`ftp.perforce.com/perforce/r25.2/doc/user/relnotes.txt`) |
+| Jenkins LTS and Java | jenkins.io/changelog-stable, jenkins.io/doc/book/installing/linux, Java support policy |
+| p4 plugin and JCasC | plugins.jenkins.io/p4, plugins.jenkins.io/configuration-as-code, plugins.jenkins.io/azure-keyvault |
+| Basv2 sizes | learn.microsoft.com/azure/virtual-machines/sizes/general-purpose/basv2-series |
+| Default outbound access | learn.microsoft.com/azure/virtual-network/ip-services/default-outbound-access |
+| JIT / Defender P2 | learn.microsoft.com/azure/defender-for-cloud/just-in-time-access-overview |
+| Bastion SKUs | learn.microsoft.com/azure/bastion/bastion-sku-comparison |
+| KV soft delete | learn.microsoft.com/azure/key-vault/general/soft-delete-overview |
+| Backup soft delete | learn.microsoft.com/azure/backup/backup-azure-security-feature-cloud |
+| Budgets / Cost Management | learn.microsoft.com/azure/cost-management-billing/costs/tutorial-acm-create-budgets |
+| Auto-shutdown | learn.microsoft.com/azure/virtual-machines/auto-shutdown-vm |
+| Bicep deployment modes / what-if | learn.microsoft.com/azure/azure-resource-manager/templates/deployment-modes; bicep/deploy-what-if |
+| Pricing | Azure Retail Prices API + azure.microsoft.com/pricing pages |
+
+Facts already checked on 2026-12-05 (to be re-confirmed when the tutorial is written): P4 free tier is 5 users / 20 workspaces with no end date; Helix Core has been renamed P4 (2025.2 notes); Jenkins LTS 2.580.2 (28 Oct 2026), and Java 17 was dropped in the 2.555 LTS line; new VNets default to private subnets after 31 Mar 2026 (API 2025-07-01+); JIT requires Defender for Servers Plan 2; Standard_B2ats_v2 is Basv2 (AMD), 2 vCPU / 1 GiB.
+
+---
+
+## 10. Validation strategy (offline; I never deploy)
+
+Tools available locally (checked 2026-12-05): Azure CLI 2.91.0 (Bicep installed via `az bicep install`), PowerShell 7, Python 3.13, Node, Git, ssh. Not installed: shellcheck, yamllint (fallbacks: `bash -n`, Python `yaml`/`json` parse if PyYAML is available, otherwise a node YAML parse; record any gap in VALIDATION.md).
+
+| Check | Command |
+|---|---|
+| Bicep compiles and lints clean | `az bicep build --file infra/main.bicep` (all entry points); `az bicep lint` with zero warnings, or each warning justified |
+| Param files compile | `az bicep build-params` |
+| PowerShell | `Invoke-ScriptAnalyzer -Recurse -Severity Warning,Error`; parse every script |
+| Bash | `bash -n` on every `.sh`; shellcheck if obtainable |
+| cloud-init / JCasC YAML | YAML parse; cloud-init `#cloud-config` header check; size < 64 KB after base64 |
+| Sample game | `python -m unittest` and `python tools/build.py` produce a zip plus `build-info.json` |
+| Tutorial | Includes resolve; every repo file is referenced at least once; TOC anchors valid; Mermaid blocks parse (via `@mermaid-js/mermaid-cli` if installable, otherwise a syntax review); no `TODO`/`insert` placeholders except deliberately marked `<<YOU SUPPLY: …>>` values |
+| Secrets | Regex scan of `lab-repo/` for keys, passwords, connection strings |
+
+What can't be verified without a subscription, and is listed as such in VALIDATION.md and the tutorial: what-if output, actual cloud-init runtime behavior, plugin runtime behavior, real prices on the learner's agreement, and quotas.
+
+---
+
+## 11. Out of scope
+
+Kubernetes, microservices, multi-region or replicas (P4 edge/commit servers are mentioned only as concepts), enterprise landing zones, real game engines (Unreal/Unity), any action against the user's Azure subscription, purchasing licenses.
+
+---
+
+## 12. Build plan (living checklist)
+
+Status legend: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocked (see notes). Update the **Progress log** at the bottom with each change.
+
+### Step 0 — Re-verify facts (gate for everything else)
+- [ ] 0.1 Fetch the AZ-104 study guide; record the "skills as of" date, domains, weights, and objective text → `docs/az104-coverage.md` skeleton
+- [ ] 0.2 Confirm the P4 Server current GA version, apt repo, package name, configure script, and free-tier terms
+- [ ] 0.3 Confirm the Jenkins LTS version, Java requirement, and plugin IDs/versions (p4, configuration-as-code, job-dsl, workflow-aggregator, ssh-slaves, azure-keyvault, audit-trail)
+- [ ] 0.4 Confirm Basv2 availability in eastus2, Ubuntu 24.04 and Windows Server image URNs, latest stable Bicep API versions for each resource type
+- [ ] 0.5 Confirm default outbound access behavior, Bastion SKU capabilities, JIT/Defender requirement, Backup soft-delete behavior, KV/LAW soft delete
+- [ ] 0.6 Pull prices via the Retail Prices API → `docs/pricing-snapshot.json` (dated)
+
+### Step 1 — Repository skeleton and tooling
+- [ ] 1.1 Create the `lab-repo/` tree, README, .gitignore, bicepconfig.json
+- [ ] 1.2 `Test-Preflight.ps1` (tools, versions, login, providers, quota, SKU availability)
+- [ ] 1.3 `tools/Build-Tutorial.ps1` (include resolver + placeholder checker) — built early so chapters can be generated incrementally
+
+### Step 2 — Bicep: governance and persistence
+- [ ] 2.1 `subscription.bicep` (RGs, tags, policy assignments: allowed locations, allowed VM SKUs, require/inherit tag)
+- [ ] 2.2 `persist.bicep` + `storage.bicep` (containers, lifecycle, soft delete, firewall, no shared key) + lock + budget
+- [ ] 2.3 Lint/build clean
+
+### Step 3 — Bicep: core environment
+- [ ] 3.1 `network.bicep` (VNet, subnets with `defaultOutboundAccess=false`, NSGs, ASGs, PIPs with DNS label)
+- [ ] 3.2 `dns.bicep`, `keyvault.bicep`, `monitoring.bicep`, `budget.bicep`
+- [ ] 3.3 `vm-linux.bicep` (cloud-init via `loadTextContent`, MI, AMA extension, DCR association, auto-shutdown), `vm-windows.bicep`
+- [ ] 3.4 `rbac.bicep` (scoped role assignments, cross-RG to persist storage)
+- [ ] 3.5 `main.bicep` + `lab.bicepparam`; outputs for later scripts
+- [ ] 3.6 Optional modules (backup vault, bastion developer, peering, files share, custom role)
+- [ ] 3.7 Lint/build clean for all entry points and params
+
+### Step 4 — Workstation scripts
+- [ ] 4.1 `New-LabSecrets.ps1`, `Rotate-LabSecrets.ps1` (no echo, no files)
+- [ ] 4.2 `Deploy-Lab.ps1` (preflight → lint → what-if with confirmation → deploy → configure → health)
+- [ ] 4.3 `Update-AccessIp.ps1`
+- [ ] 4.4 `Remove-Lab.ps1` (Session/Full, lock handling, purge soft-deleted, optional-exercise cleanup)
+- [ ] 4.5 `Test-NoBillableResources.ps1`, `Test-Exposure.ps1`, `Test-LabHealth.ps1`, `Get-LabCostEstimate.ps1`
+- [ ] 4.6 PSScriptAnalyzer clean
+
+### Step 5 — Perforce configuration as code
+- [ ] 5.1 `cloud-init/p4.yaml` (disk mount by LUN, packages, users; no secrets)
+- [ ] 5.2 `install-p4d.sh` (idempotent; unicode + case decision; ssl; systemd; logging config; fail fast on missing prerequisites)
+- [ ] 5.3 Spec files + `seed-p4.sh` (depot, streams, users, groups, protections, typemap, triggers)
+- [ ] 5.4 Triggers (`check-submit.py`, `notify-jenkins.sh`)
+- [ ] 5.5 Backup/restore scripts + systemd timer; admin scripts (stale workspaces, license report, rotate svc password)
+- [ ] 5.6 `bash -n` / lint
+
+### Step 6 — Sample game
+- [ ] 6.1 Game source, config, docs, `gen_assets.py` (deterministic binaries)
+- [ ] 6.2 `build.py` (compile → test → package → build-info.json) and unit tests
+- [ ] 6.3 Run locally: tests pass, package produced, deterministic asset hashes
+- [ ] 6.4 Seed/import script into `//game/main` plus scripted exercises for lock / shelve / branch / integrate / conflict / label
+
+### Step 7 — Jenkins configuration as code
+- [ ] 7.1 `cloud-init/jenkins.yaml`, `install-jenkins.sh` (pinned LTS, Java 21, plugin manager)
+- [ ] 7.2 `plugins.txt` pinned; `casc/jenkins.yaml` (security, KV credentials, agents, p4 global config, Job DSL seed)
+- [ ] 7.3 `Jenkinsfile` (CHANGELIST param, pinned sync, build, test, package, upload via MI, metadata, clear result)
+- [ ] 7.4 Linux agent cloud-init; Windows agent `install-agent.ps1`
+- [ ] 7.5 YAML/Groovy sanity checks
+
+### Step 8 — Failure injection and repair
+- [ ] 8.1 P4 connection/permission failure (protections change / expired ticket / NSG)
+- [ ] 8.2 Failed sync (bad changelist / workspace limit / disk full simulation)
+- [ ] 8.3 Compile/script failure (syntax error submitted to a dev stream)
+- [ ] 8.4 Test failure
+- [ ] 8.5 Artifact upload failure (RBAC removal / storage firewall)
+- [ ] 8.6 Extra: networking (IP changed), identity (MI role missing on KV), storage (lifecycle/soft delete)
+
+### Step 9 — Tutorial content
+- [ ] 9.1 Front matter, assumptions, safety rules, TOC
+- [ ] 9.2 Mermaid architecture diagram + resource inventory table (9 columns) + cost tables + "bills when deallocated" table + access option comparison
+- [ ] 9.3 Phases 0–6
+- [ ] 9.4 Phases 7–11
+- [ ] 9.5 Phases 12–15
+- [ ] 9.6 Phases 16–18
+- [ ] 9.7 Appendices: troubleshooting guide, teardown/rebuild/cost/security checklists, final review questions, references, implementation checklist
+- [ ] 9.8 AZ-104 coverage matrix (objective · where practiced · resources · evidence · gaps)
+
+### Step 10 — Assembly and QA
+- [ ] 10.1 Generate `TUTORIAL.md`; zero unresolved includes or placeholders
+- [ ] 10.2 Full offline validation suite → `VALIDATION.md`
+- [ ] 10.3 Walk through PROMPT.md line by line against TUTORIAL.md (requirements traceability table appended to VALIDATION.md)
+- [ ] 10.4 Walk through the acceptance criteria (§8) against the tutorial steps
+- [ ] 10.5 Final secret scan; final read-through for consistency (names, IPs, ports, versions)
+
+### Progress log
+
+| Date | Step | Change |
+|---|---|---|
+| 2026-12-05 | — | PROMPT.md evaluated; SPEC.md created; initial fact checks recorded in §9. |
