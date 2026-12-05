@@ -1,6 +1,6 @@
 You are an expert Azure administrator, Perforce Helix Core administrator, game build engineer, and technical instructor.
 
-Write a complete, step-by-step tutorial in Markdown that teaches me to build a small Perforce-backed game development and build-pipeline environment on Microsoft Azure.
+Write a complete, step-by-step tutorial, delivered as a Git repository of Markdown lessons and working files, that teaches me to build a small Perforce-backed game development and build-pipeline environment on Microsoft Azure.
 
 Do not build or deploy the system yourself. Do not pretend you have access to my Azure subscription. The tutorial must walk me through every step so I can build, operate, break, repair, tear down, and rebuild it myself.
 
@@ -39,25 +39,25 @@ Explain Perforce and Azure concepts when they are introduced, but do not waste t
 
 ### Infrastructure as Code first
 
-Use Bicep as the primary Infrastructure as Code tool.
+Use Terraform (azurerm provider) as the primary Infrastructure as Code tool.
 
-Provide complete, working Bicep files—not fragments or pseudocode—for every Azure resource. Organize the Bicep into understandable modules where that improves learning, but avoid unnecessary abstraction.
+Provide complete, working Terraform files—not fragments or pseudocode—for every Azure resource. Organize the Terraform into understandable modules where that improves learning, but avoid unnecessary abstraction.
 
 The tutorial must include:
 
-- Parameter files for environment-specific values.
+- Variable files (`.tfvars`) for environment-specific values.
 - Naming conventions and resource tags.
 - Azure CLI commands using PowerShell 7 syntax.
-- Bicep linting and validation.
-- `az deployment group what-if` before deployment.
-- Incremental and complete deployment mode explanations where relevant.
-- Deployment outputs needed by later steps.
+- Terraform formatting, linting, and validation.
+- `terraform plan` review before applying.
+- Remote state management, including bootstrap, locking, and protection of sensitive values.
+- Terraform outputs needed by later steps.
 - Idempotent redeployment.
 - A single documented command or script to deploy the environment.
 - A single documented command or script to tear it down.
 - Verification that teardown removed every billable resource.
 
-Do not rely on portal clicks for anything that can reasonably be done through Bicep, Azure CLI, scripts, or configuration files. If a portal step is unavoidable, explain why and provide the closest CLI or IaC equivalent.
+Do not rely on portal clicks for anything that can reasonably be done through Terraform, Azure CLI, scripts, or configuration files. If a portal step is unavoidable, explain why and provide the closest CLI or IaC equivalent.
 
 ### Configuration as Code first
 
@@ -245,8 +245,8 @@ Include a final AZ-104 coverage matrix showing:
 
 Define a complete Git repository layout for the tutorial project, including:
 
-- Bicep files and modules
-- Parameter files
+- Terraform configurations and modules
+- Variable files
 - PowerShell deployment and teardown scripts
 - cloud-init or Ansible configuration
 - Jenkins Configuration as Code
@@ -257,13 +257,13 @@ Define a complete Git repository layout for the tutorial project, including:
 - Tests or validation scripts
 - Cost and teardown checklists
 
-Provide the full contents of every important file. Do not use placeholders such as “insert configuration here” unless the value is genuinely secret or subscription-specific. Clearly identify every value I must supply.
+Every important file must exist in the repository in full, working form, and the lesson that introduces it must link to it and explain it. Do not use placeholders such as “insert configuration here” unless the value is genuinely secret or subscription-specific. Clearly identify every value I must supply.
 
 Secrets must never be committed to Git. Explain how secrets are generated, stored, injected, rotated, and destroyed during teardown.
 
 ## Tutorial format
 
-Write the tutorial as a sequence of phases. Each phase must include:
+Write the tutorial as a sequence of phases. Each phase lives in its own numbered folder with its own lesson file, plus subfolders for exercises where that helps. Each phase must include:
 
 1. Goal
 2. AZ-104 objectives practiced
@@ -327,7 +327,7 @@ Include explicit guidance for:
 - Jenkins credential storage
 - Secret rotation
 - Audit logging
-- Avoiding secrets in Bicep parameter files, scripts, shell history, logs, and Git
+- Avoiding secrets in Terraform variable files, scripts, shell history, logs, and Git
 - Verifying that no management port or Perforce port is publicly exposed beyond the intended source
 
 Flag every step that creates public network exposure, grants elevated permissions, or could weaken security. Explain how to verify the resulting configuration.
@@ -336,7 +336,7 @@ Flag every step that creates public network exposure, grants elevated permission
 
 The tutorial is complete only if, by following it, I can:
 
-- Deploy the Azure environment from Bicep.
+- Deploy the Azure environment from Terraform.
 - Configure Perforce and Jenkins from version-controlled configuration.
 - Connect from my workstation securely.
 - Create and submit changelists.
@@ -354,14 +354,14 @@ The tutorial is complete only if, by following it, I can:
 
 ## Output requirements
 
-Produce one Markdown tutorial with:
+Produce the tutorial as a repository made of multiple Markdown files in a logical folder structure. Each file should be a size a person can work through in one sitting; one giant document is not wanted. The repository must include:
 
-- A table of contents
+- A root README that serves as the table of contents and course map, linking every phase in order
 - Architecture diagram
 - Resource and cost inventory
 - Repository layout
-- Complete file contents
-- Step-by-step phases
+- Complete, working files in the repository (lessons link to them rather than pasting them)
+- Step-by-step phases, one folder per phase
 - AZ-104 coverage matrix
 - Troubleshooting guide
 - Teardown checklist
@@ -373,4 +373,4 @@ State all assumptions about Azure region, subscription type, operating systems, 
 
 Prefer the simplest design that teaches the intended concepts. Do not introduce Kubernetes, microservices, multi-region replication, or enterprise-scale landing-zone complexity unless you can justify why this one-person learning lab needs it.
 
-End with a concise implementation checklist in dependency order.
+Include a concise implementation checklist in dependency order.
