@@ -7,7 +7,7 @@ Build, operate, break, repair, tear down and rebuild a small Perforce-backed gam
 
 Everything is infrastructure as code (Terraform) and configuration as code, kept in this repository. You never click through the portal to build anything.
 
-> **Status:** the lab itself (Terraform, configuration, the sample game, the pipeline, the failure exercises) is complete and tested offline and, for P4 and Jenkins, end to end on Linux. The lessons are being written in order: phases 0–3 are ready, the rest of the course map follows. The plan of record is [SPEC.md](SPEC.md).
+> **Status:** the lab itself (Terraform, configuration, the sample game, the pipeline, the failure exercises) is complete and tested offline and, for P4 and Jenkins, end to end on Linux. The lessons are being written in order: phases 0–8 are ready, the rest of the course map follows. The plan of record is [SPEC.md](SPEC.md).
 
 ## Safety rules
 
@@ -65,11 +65,11 @@ Phases are worked in order. Each lives in `phases/pNN-<topic>/LESSON.md`. A phas
 | 1 | Repository, local tooling, and Terraform state bootstrap | [Phase 1](phases/p01-tooling-and-state/LESSON.md) |
 | 2 | Identity, governance, resource groups, tags, policy, budgets | [Phase 2](phases/p02-identity-and-governance/LESSON.md) |
 | 3 | Persistent storage, and how secrets flow (Key Vault is deployed in phase 5) | [Phase 3](phases/p03-storage-and-secrets/LESSON.md) |
-| 4 | Network, NSGs, DNS and secure workstation access | planned |
-| 5 | P4 server VM and managed disks | planned |
-| 6 | P4 installation through configuration as code | planned |
-| 7 | Depots, streams, users, groups, protections, typemaps, triggers | planned |
-| 8 | Sample game and the binary-asset workflow | planned |
+| 4 | Network, NSGs, DNS and secure workstation access | [Phase 4](phases/p04-network-and-access/LESSON.md) |
+| 5 | P4 server VM and managed disks | [Phase 5](phases/p05-p4-server-vm/LESSON.md) |
+| 6 | P4 installation through configuration as code | [Phase 6](phases/p06-p4-install/LESSON.md) |
+| 7 | Depots, streams, users, groups, protections, typemaps, triggers | [Phase 7](phases/p07-p4-structure/LESSON.md) |
+| 8 | Sample game and the binary-asset workflow | [Phase 8](phases/p08-game-and-assets/LESSON.md) |
 | 9 | Jenkins controller and build agents | planned |
 | 10 | Perforce-to-Jenkins pipeline | planned |
 | 11 | Artifact publication and build provenance | planned |

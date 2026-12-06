@@ -32,6 +32,10 @@ new_workspace dev1 seed-dev1; root="$ROOT"
 cp -r "$SRC"/. "$root"/
 rm -rf "$root/assets" "$root/out"
 find "$root" -name __pycache__ -type d -prune -exec rm -rf {} +
+# p4 add records the executable bit (text+x). Files copied from a Windows checkout can arrive
+# marked executable, so set modes explicitly: only shell scripts are executable.
+find "$root" -type f -exec chmod 644 {} +
+find "$root" -type f -name '*.sh' -exec chmod 755 {} +
 submit_all dev1 seed-dev1 "$root" "Import Lantern Keeper: source, config, docs, tests and build tools."
 
 # 2. Assets, as artist1 (protections stop artists writing src/, so this is all they add) ------
