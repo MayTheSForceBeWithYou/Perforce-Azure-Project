@@ -336,7 +336,7 @@ The PROMPT.md criteria, each mapped to a tutorial step **and** an observable che
 | P4 install and packages | package.perforce.com; P4 Server admin guide and release notes (`ftp.perforce.com/perforce/r26.2/doc/user/relnotes.txt`) |
 | Jenkins LTS and Java | jenkins.io/changelog-stable, jenkins.io/doc/book/installing/linux, Java support policy |
 | p4 plugin and JCasC | plugins.jenkins.io/p4, plugins.jenkins.io/configuration-as-code, plugins.jenkins.io/azure-keyvault |
-| Basv2 sizes | learn.microsoft.com/azure/virtual-machines/sizes/general-purpose/basv2-series |
+| B-series sizes | learn.microsoft.com/azure/virtual-machines/sizes/general-purpose/bv1-series (B2s, B2ms); .../basv2-series (Basv2 alternative) |
 | Default outbound access | learn.microsoft.com/azure/virtual-network/ip-services/default-outbound-access |
 | JIT / Defender P2 | learn.microsoft.com/azure/defender-for-cloud/just-in-time-access-overview |
 | Bastion SKUs | learn.microsoft.com/azure/bastion/bastion-sku-comparison |
@@ -385,7 +385,7 @@ Status legend: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blo
 - [x] 0.1 Fetch the AZ-104 study guide; record the "skills as of" date, domains, weights, and objective text → `reference/az104-coverage.md` skeleton (April 17, 2026 outline; 82 objectives)
 - [x] 0.2 Confirm the P4 Server current GA version, apt repo, package name, configure script, and free-tier terms (2026.2, `p4-server`, `configure-p4d.sh`; operator/service users need no license, per the 2024.2 admin guide; cross-check on 2026.2 in phase 7)
 - [x] 0.3 Confirm the Jenkins LTS version, Java requirement, and plugin IDs/versions (p4, configuration-as-code, job-dsl, workflow-aggregator, ssh-slaves, azure-keyvault, audit-trail) (2.580.3, Java 21)
-- [~] 0.4 Confirm Basv2 availability in eastus2, Ubuntu 24.04 and Windows Server image URNs, current Terraform CLI and azurerm versions, and the azurerm resource for each Azure service (note any gaps needing `azapi`). Done: Terraform 1.17.3, azurerm 5.16.0 (5.x breaking changes recorded), Basv2 sizes priced in eastus2, resource names confirmed. **Left for Step 3:** image URNs (need docs or `az vm image list`) and encryption-at-host support on Basv2.
+- [x] 0.4 Confirm VM size availability in eastus2, Ubuntu 24.04 and Windows Server image URNs, current Terraform CLI and azurerm versions, and the azurerm resource for each Azure service. Done: Terraform 1.17.3, azurerm 5.16.0 (5.x breaking changes recorded), resource names confirmed; Basv2 quota is 0, so the lab uses Standard_B2s; image URNs and B2s encryption-at-host support confirmed in Step 3.
 - [x] 0.5 Confirm default outbound access behavior, Bastion SKU capabilities, JIT/Defender requirement, Backup soft-delete behavior, KV/LAW soft delete (auto-shutdown deallocation still ❓ → phase 5)
 - [x] 0.6 Pull prices via the Retail Prices API → `reference/pricing-snapshot.json` (dated), using `scripts/Update-PricingSnapshot.ps1`
 
