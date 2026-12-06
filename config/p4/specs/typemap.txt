@@ -1,0 +1,16 @@
+# File types chosen by path when files are added. +l = exclusive open: binaries can't be
+# merged, so only one person may have one open at a time. +S16 keeps only the newest 16
+# revisions of large generated files. utf8 = text that contains Unicode (the server itself
+# is not in Unicode mode).
+TypeMap:
+	binary+l //....png
+	binary+l //....jpg
+	binary+l //....tga
+	binary+l //....psd
+	binary+l //....wav
+	binary+l //....ogg
+	binary+l //....fbx
+	binary+l //....blend
+	binary+lS16 //game/.../generated/...
+	utf8 //game/.../loc/....json
+	text+x //....sh

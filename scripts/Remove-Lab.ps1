@@ -5,7 +5,10 @@
 
 .DESCRIPTION
     -Mode Session   (end of every lab session)
-        Destroys the optional exercise stacks and the core stack with Terraform. Keeps the
+        First backs up the P4 Server to Blob storage (checkpoint + depot files), because the
+        VM and its data disk are about to be deleted. If the backup fails, nothing is
+        destroyed (use -SkipBackup to go ahead anyway and lose what changed since the last one).
+        Then destroys the optional exercise stacks and the core stack with Terraform. Keeps the
         persist stack (P4 backups, artifacts, the network skeleton) and the remote state.
         Then checks that only those two resource groups remain.
 
@@ -30,6 +33,9 @@
 .PARAMETER VerifyOnly
     Skip the teardown and only run the check (Test-NoBillableResources.ps1).
 
+.PARAMETER SkipBackup
+    Session mode: don't back up P4 before destroying the VM.
+
 .EXAMPLE
     ./scripts/Remove-Lab.ps1 -Mode Session
 
@@ -48,7 +54,13 @@ param(
     [ValidatePattern('^[a-z0-9]{2,6}$')]
     [string] $Environment = 'lab',
 
-    [switch] $VerifyOnly
+    [switch] $VerifyOnly,
+
+    [switch] $SkipBackup,
+
+    [string] $AdminUsername = 'p4labadmin',
+
+    [string] $SshKeyPath = (Join-Path $HOME '.ssh' 'p4lab_ed25519')
 )
 
 Set-StrictMode -Version Latest
@@ -62,6 +74,22 @@ $backendFile = Join-Path $tfRoot '.state-backend.hcl'
 $ctx = Get-LabAzureContext -Environment $Environment
 $names = $ctx.Names
 $env:ARM_SUBSCRIPTION_ID = $ctx.Account.id
+
+if (-not $VerifyOnly -and $Mode -eq 'Session' -and -not $SkipBackup -and -not $WhatIfPreference -and
+    (Invoke-Az group exists --name $names.CoreResourceGroup) -eq 'true') {
+    # 0. Back up P4 while its VM still exists.
+    $p4 = (Get-LabVm -Names $names)[$names.Vm.p4]
+    if ($p4 -and $p4.power -eq 'VM running') {
+        Write-Step "Back up P4 Server on $($p4.name)"
+        $backup = '/opt/p4lab/config/p4/backup/p4-backup.sh'
+        $r = Invoke-LabSsh -User $AdminUsername -KeyPath $SshKeyPath -Target $p4.publicIp -Command "test -x $backup || exit 3; sudo $backup"
+        if ($r.Exit -eq 3) { Write-Information 'P4 Server was never configured on this VM: nothing to back up.' -InformationAction Continue }
+        elseif ($r.Exit -ne 0) { throw "P4 backup failed, so nothing was destroyed:`n$($r.Output)`nFix it, or run again with -SkipBackup to lose the changes since the last backup." }
+        else { Write-Information "Backed up: $(($r.Output -split "`n")[-1])" -InformationAction Continue }
+    } elseif ($p4) {
+        throw "$($p4.name) is $($p4.power). Start it (az vm start -g $($names.CoreResourceGroup) -n $($p4.name)) so it can be backed up, or run again with -SkipBackup."
+    }
+}
 
 if (-not $VerifyOnly) {
     # 1. Terraform-managed stacks, newest layer first: optional exercises, then core.

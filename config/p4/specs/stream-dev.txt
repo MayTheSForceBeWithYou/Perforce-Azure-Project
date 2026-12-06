@@ -1,0 +1,10 @@
+Stream:	//game/dev
+Owner:	p4admin
+Name:	dev
+Parent:	//game/main
+Type:	development
+Options:	allsubmit unlocked toparent fromparent mergedown
+Description:
+	Development stream: merge down from main, copy up when stable.
+Paths:
+	share ...

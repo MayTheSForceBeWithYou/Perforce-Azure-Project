@@ -1,0 +1,6 @@
+# Super user (you). Standard user: uses 1 of the 5 free licenses.
+User:	p4admin
+Type:	standard
+Email:	p4admin@p4lab.internal
+FullName:	P4 lab administrator
+AuthMethod:	perforce

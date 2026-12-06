@@ -327,11 +327,11 @@ function Get-LabSecretCatalog {
     [CmdletBinding()]
     param()
     @(
-        [pscustomobject]@{ Name = 'p4-admin-password'; Kind = 'Password'; UsedBy = 'P4 super user p4admin (you)'; ApplyWith = 'P4 server: p4 passwd p4admin (phase 6)' }
-        [pscustomobject]@{ Name = 'p4-svc-jenkins-password'; Kind = 'Password'; UsedBy = 'P4 user svc-jenkins (Jenkins syncs with it)'; ApplyWith = 'P4 server: p4 passwd svc-jenkins, then Jenkins reloads the credential (phases 6 and 9)' }
-        [pscustomobject]@{ Name = 'p4-op-backup-password'; Kind = 'Password'; UsedBy = 'P4 operator user op-backup (checkpoints, journal rotation)'; ApplyWith = 'P4 server: p4 passwd op-backup (phase 6)' }
-        [pscustomobject]@{ Name = 'p4-dev1-password'; Kind = 'Password'; UsedBy = 'P4 user dev1 (sample programmer)'; ApplyWith = 'P4 server: p4 passwd dev1 (phase 6)' }
-        [pscustomobject]@{ Name = 'p4-artist1-password'; Kind = 'Password'; UsedBy = 'P4 user artist1 (sample artist)'; ApplyWith = 'P4 server: p4 passwd artist1 (phase 6)' }
+        [pscustomobject]@{ Name = 'p4-admin-password'; Kind = 'Password'; UsedBy = 'P4 super user p4admin (you)'; ApplyWith = 'P4 server, by hand: p4 -u p4admin passwd (old password, then the new one twice)' }
+        [pscustomobject]@{ Name = 'p4-svc-jenkins-password'; Kind = 'Password'; UsedBy = 'P4 user svc-jenkins (Jenkins syncs with it)'; ApplyWith = 'P4 VM: sudo /opt/p4lab/config/p4/admin/rotate-p4-password.sh svc-jenkins; Jenkins reads the new value from Key Vault' }
+        [pscustomobject]@{ Name = 'p4-op-backup-password'; Kind = 'Password'; UsedBy = 'P4 operator user op-backup (checkpoints, journal rotation)'; ApplyWith = 'P4 VM: sudo /opt/p4lab/config/p4/admin/rotate-p4-password.sh op-backup' }
+        [pscustomobject]@{ Name = 'p4-dev1-password'; Kind = 'Password'; UsedBy = 'P4 user dev1 (sample programmer)'; ApplyWith = 'P4 VM: sudo /opt/p4lab/config/p4/admin/rotate-p4-password.sh dev1' }
+        [pscustomobject]@{ Name = 'p4-artist1-password'; Kind = 'Password'; UsedBy = 'P4 user artist1 (sample artist)'; ApplyWith = 'P4 VM: sudo /opt/p4lab/config/p4/admin/rotate-p4-password.sh artist1' }
         [pscustomobject]@{ Name = 'jenkins-admin-password'; Kind = 'Password'; UsedBy = 'Jenkins admin user (configuration as code reads it from Key Vault)'; ApplyWith = 'Jenkins: reload configuration as code (phase 9)' }
         [pscustomobject]@{ Name = 'jenkins-agent-ssh-key'; Kind = 'SshKey'; UsedBy = 'Jenkins controller -> Linux agent SSH launcher (public half: jenkins-agent-ssh-pubkey)'; ApplyWith = 'Agent: re-run the agent setup so authorized_keys gets the new public key (phase 9)' }
     )
@@ -605,4 +605,74 @@ function Get-LabCostModel {
         LogIngestionPricePerGb = $logs.Price
         HoursPerMonth         = $hoursPerMonth
     }
+}
+
+# ---- SSH to the lab VMs --------------------------------------------------------------------
+
+function Get-LabSshArgument {
+    <# Common ssh/scp options. accept-new trusts a VM's host key the first time only. #>
+    param([Parameter(Mandatory)][string] $KeyPath, [string] $Jump, [string] $User)
+    $a = @('-i', $KeyPath, '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=15', '-o', 'StrictHostKeyChecking=accept-new')
+    if ($Jump) { $a += @('-J', "$User@$Jump") }
+    $a
+}
+
+function Invoke-LabSsh {
+    <#
+    .SYNOPSIS
+        Runs a command on a lab VM over SSH. Returns exit code and output; throws only with -Check.
+    .PARAMETER InputText
+        Sent to the remote command's standard input (for non-secret content such as config).
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string] $User,
+        [Parameter(Mandatory)][string] $KeyPath,
+        [Parameter(Mandatory)][string] $Target,
+        [Parameter(Mandatory)][string] $Command,
+        [string] $Jump,
+        [string] $InputText,
+        [switch] $Check,
+        [switch] $Stream
+    )
+    $sshArgs = (Get-LabSshArgument -KeyPath $KeyPath -Jump $Jump -User $User) + "$User@$Target" + $Command
+    if ($Stream) {
+        # Show output live (long installs) instead of collecting it.
+        if ($PSBoundParameters.ContainsKey('InputText')) { $InputText | & ssh @sshArgs 2>&1 | Out-Host } else { & ssh @sshArgs 2>&1 | Out-Host }
+        $out = ''
+    } elseif ($PSBoundParameters.ContainsKey('InputText')) {
+        $out = $InputText | & ssh @sshArgs 2>&1 | Out-String
+    } else {
+        $out = & ssh @sshArgs 2>&1 | Out-String
+    }
+    $exit = $LASTEXITCODE
+    if ($Check -and $exit -ne 0) { throw "ssh $User@$Target '$Command' failed (exit $exit). $($out.Trim())" }
+    [pscustomobject]@{ Exit = $exit; Output = $out.Trim() }
+}
+
+function Copy-LabDirectory {
+    <# Copies a local folder to a VM (scp -r). The remote parent folder must exist. #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string] $User,
+        [Parameter(Mandatory)][string] $KeyPath,
+        [Parameter(Mandatory)][string] $Target,
+        [Parameter(Mandatory)][string] $LocalPath,
+        [Parameter(Mandatory)][string] $RemotePath,
+        [string] $Jump
+    )
+    $scpArgs = (Get-LabSshArgument -KeyPath $KeyPath -Jump $Jump -User $User) + @('-q', '-r', $LocalPath, "${User}@${Target}:$RemotePath")
+    & scp @scpArgs
+    if ($LASTEXITCODE -ne 0) { throw "scp of $LocalPath to ${Target}:$RemotePath failed (exit $LASTEXITCODE)." }
+}
+
+function Get-LabVm {
+    <# The lab VMs in the core resource group, by name: power state, public and private IP, FQDN. #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)] $Names)
+    $vms = @(Invoke-Az vm list --resource-group $Names.CoreResourceGroup --show-details `
+            --query '[].{name:name, power:powerState, publicIp:publicIps, privateIp:privateIps, fqdn:fqdns}' --output json -Json)
+    $byName = @{}
+    foreach ($vm in $vms) { $byName[$vm.name] = $vm }
+    $byName
 }

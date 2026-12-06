@@ -1,0 +1,28 @@
+# systemd unit for the lab's P4 Server. Installed by install-p4d.sh as
+# /etc/systemd/system/p4d.service, with @P4D@ replaced by the p4d binary's path.
+# Every setting comes from /etc/perforce/p4lab.env, which p4d reads as environment
+# variables (P4ROOT, P4PORT, P4JOURNAL, P4LOG, P4SSLDIR).
+[Unit]
+Description=P4 Server (p4lab)
+After=network-online.target p4.mount
+Wants=network-online.target
+RequiresMountsFor=/p4
+
+[Service]
+Type=simple
+User=perforce
+Group=perforce
+EnvironmentFile=/etc/perforce/p4lab.env
+ExecStart=@P4D@ -r ${P4ROOT} -J ${P4JOURNAL} -p ${P4PORT}
+Restart=on-failure
+RestartSec=5
+LimitNOFILE=65536
+# Hardening: p4d only needs to write under /p4.
+NoNewPrivileges=yes
+ProtectSystem=full
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/p4
+
+[Install]
+WantedBy=multi-user.target

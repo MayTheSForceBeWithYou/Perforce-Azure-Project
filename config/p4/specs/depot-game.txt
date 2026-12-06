@@ -1,0 +1,8 @@
+# A stream depot: streams are branches with a hierarchy and merge rules.
+# StreamDepth //game/1 means stream names are one level deep: //game/main, //game/dev.
+Depot:	game
+Type:	stream
+StreamDepth:	//game/1
+Map:	game/...
+Description:
+	Sample game: source, assets, pipeline.

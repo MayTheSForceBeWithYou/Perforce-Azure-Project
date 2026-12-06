@@ -1,0 +1,6 @@
+# Sample artist. Uses 1 license. (4 of 5 used: one spare for the permissions exercise.)
+User:	artist1
+Type:	standard
+Email:	artist1@p4lab.internal
+FullName:	Sample artist
+AuthMethod:	perforce

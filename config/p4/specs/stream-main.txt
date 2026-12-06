@@ -1,0 +1,10 @@
+Stream:	//game/main
+Owner:	p4admin
+Name:	main
+Parent:	none
+Type:	mainline
+Options:	allsubmit unlocked notoparent nofromparent mergedown
+Description:
+	Mainline. Jenkins builds every submitted changelist here.
+Paths:
+	share ...

@@ -1,6 +1,6 @@
 #cloud-config
-# P4 server, first boot. Build step 3 baseline: OS packages and the /p4 data disk.
-# P4 Server itself is installed by config/p4/install-p4d.sh (build step 5), not here.
+# P4 server, first boot: OS packages and the /p4 data disk.
+# P4 Server itself is installed afterwards by config/p4/install-p4d.sh (scripts/Invoke-Configure.ps1).
 # No secrets in this file: Azure returns customData to anyone who can read the VM.
 
 package_update: true
@@ -10,6 +10,7 @@ packages:
   - curl
   - gnupg
   - jq
+  - python3   # the submit trigger (config/p4/triggers/check-submit.py)
 
 # The data disk Terraform attaches at LUN 0. Azure's udev rules name it by LUN, so this
 # never depends on /dev/sdX ordering. Formatted once; overwrite: false keeps data on reboot.

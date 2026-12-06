@@ -1,0 +1,7 @@
+# Jenkins syncs and labels with this account, so it must be a standard user (operators can't
+# sync files). Uses 1 license. Its workspaces count toward the 20-workspace limit.
+User:	svc-jenkins
+Type:	standard
+Email:	svc-jenkins@p4lab.internal
+FullName:	Jenkins build service
+AuthMethod:	perforce

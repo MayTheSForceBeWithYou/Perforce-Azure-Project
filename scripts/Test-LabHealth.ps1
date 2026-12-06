@@ -10,9 +10,10 @@
       Access    your current public IP is the one the NSG allows
       Core      (skipped between sessions) VMs running, every lab secret present in
                 Key Vault, SSH reachable, cloud-init finished on each VM
+      P4        port 1666 answers, p4d and the backup timer are running, free-tier usage
       Exposure  scripts/Test-Exposure.ps1
 
-    The P4 and Jenkins phases add their own checks here as those parts are built.
+    The Jenkins phase adds its own checks here.
 
     SSH checks use your lab key and accept each VM's host key the first time
     (StrictHostKeyChecking=accept-new). A changed host key later still fails, which is what
@@ -49,12 +50,6 @@ $ErrorActionPreference = 'Stop'
 $results = [System.Collections.Generic.List[object]]::new()
 function Add-Result([ValidateSet('PASS', 'WARN', 'FAIL')] $Status, $Name, $Detail = '', $Fix = '') {
     $results.Add([pscustomobject]@{ Status = $Status; Check = $Name; Detail = $Detail; Fix = $Fix })
-}
-function Invoke-LabSsh([string] $User, [string] $KeyPath, [string] $Target, [string] $Command, [string] $Jump) {
-    $sshArgs = @('-i', $KeyPath, '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=10', '-o', 'StrictHostKeyChecking=accept-new')
-    if ($Jump) { $sshArgs += @('-J', "$User@$Jump") }
-    $out = & ssh @sshArgs "$User@$Target" $Command 2>&1 | Out-String
-    [pscustomobject]@{ Exit = $LASTEXITCODE; Output = $out.Trim() }
 }
 
 $ctx = Get-LabAzureContext -Environment $Environment
@@ -113,6 +108,10 @@ if ((Invoke-Az group exists --name $names.CoreResourceGroup) -ne 'true') {
         if (Test-Connection -TargetName $vm.publicIp -TcpPort 22 -TimeoutSeconds 5 -Quiet) { Add-Result PASS "SSH port $($vm.name)" "$($vm.publicIp):22 open" }
         else { Add-Result FAIL "SSH port $($vm.name)" "$($vm.publicIp):22 not reachable" 'Is your IP current (Update-AccessIp.ps1)? Is the VM running?' }
     }
+    if ($p4 -and $p4.publicIp) {
+        if (Test-Connection -TargetName $p4.publicIp -TcpPort 1666 -TimeoutSeconds 5 -Quiet) { Add-Result PASS 'P4 port' "$($p4.publicIp):1666 open" }
+        else { Add-Result WARN 'P4 port' "$($p4.publicIp):1666 not answering" 'Normal until Invoke-Configure.ps1 has installed P4 Server' }
+    }
 
     if ($SkipSsh) {
         Add-Result WARN 'cloud-init' 'skipped (-SkipSsh)'
@@ -130,6 +129,20 @@ if ((Invoke-Az group exists --name $names.CoreResourceGroup) -ne 'true') {
             if ($r.Output -match 'status: done') { Add-Result PASS "cloud-init $($t.Vm.name)" 'done' }
             elseif ($r.Output -match 'status: running') { Add-Result WARN "cloud-init $($t.Vm.name)" 'still running' 'Wait a few minutes and run this again' }
             else { Add-Result FAIL "cloud-init $($t.Vm.name)" ($r.Output -split "`n" | Select-Object -Last 1) "ssh in and read /var/log/cloud-init-output.log" }
+        }
+
+        # P4 Server (configured by Invoke-Configure.ps1)
+        if ($p4) {
+            $svc = Invoke-LabSsh -User $AdminUsername -KeyPath $SshKeyPath -Target $p4.publicIp -Command 'systemctl is-active p4d p4-backup.timer'
+            if ($svc.Exit -eq 0) { Add-Result PASS 'P4 service' 'p4d and the backup timer are active' }
+            elseif ($svc.Output -match 'inactive|unknown|failed') { Add-Result FAIL 'P4 service' ($svc.Output -replace "`n", ', ') 'scripts/Invoke-Configure.ps1   (or: ssh in, journalctl -u p4d -n 50)' }
+            else { Add-Result FAIL 'P4 service' $svc.Output 'Check SSH access first' }
+
+            if ($svc.Exit -eq 0) {
+                $lic = Invoke-LabSsh -User $AdminUsername -KeyPath $SshKeyPath -Target $p4.publicIp -Command 'sudo /opt/p4lab/config/p4/admin/license-report.sh 2>&1 | head -n 2'
+                if ($lic.Exit -eq 0) { Add-Result PASS 'P4 free-tier limits' ($lic.Output -replace '\s+', ' ') }
+                else { Add-Result FAIL 'P4 free-tier limits' ($lic.Output -replace '\s+', ' ') 'sudo /opt/p4lab/config/p4/admin/remove-stale-workspaces.sh' }
+            }
         }
     }
 }

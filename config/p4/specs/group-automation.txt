@@ -1,0 +1,10 @@
+# Accounts used by unattended jobs on the P4 VM itself (the submit trigger, backups).
+# Their tickets sit in /p4/.p4tickets, readable only by root and the perforce account.
+# SECURITY trade-off: unlimited tickets for a super user. On the server only; never copy them.
+Group:	p4lab-automation
+Timeout:	unlimited
+Owners:
+	p4admin
+Users:
+	p4admin
+	op-backup

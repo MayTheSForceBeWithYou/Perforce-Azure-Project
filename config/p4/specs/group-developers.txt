@@ -1,0 +1,6 @@
+Group:	developers
+Timeout:	43200
+Owners:
+	p4admin
+Users:
+	dev1

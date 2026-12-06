@@ -1,0 +1,12 @@
+# Daily backup at 21:30 UTC, half an hour before the VMs' auto-shutdown (shutdown_time in
+# terraform/core/lab.tfvars). Persistent=true runs a missed backup at the next boot.
+# Lab sessions are short, so Remove-Lab.ps1 -Mode Session also runs a backup before teardown.
+[Unit]
+Description=Daily P4 lab backup
+
+[Timer]
+OnCalendar=*-*-* 21:30:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

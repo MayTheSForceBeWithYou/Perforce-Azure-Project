@@ -1,0 +1,6 @@
+# Sample programmer. Uses 1 license.
+User:	dev1
+Type:	standard
+Email:	dev1@p4lab.internal
+FullName:	Sample developer
+AuthMethod:	perforce
