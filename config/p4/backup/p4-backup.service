@@ -1,0 +1,9 @@
+# Runs config/p4/backup/p4-backup.sh once. Started by p4-backup.timer.
+[Unit]
+Description=P4 lab backup: checkpoint and upload to Blob storage
+After=p4d.service
+Requires=p4d.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/p4lab/config/p4/backup/p4-backup.sh

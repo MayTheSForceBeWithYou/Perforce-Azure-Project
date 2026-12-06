@@ -1,0 +1,6 @@
+Group:	p4lab-admins
+Timeout:	43200
+Owners:
+	p4admin
+Users:
+	p4admin

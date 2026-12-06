@@ -1,0 +1,13 @@
+# name=value, applied with 'p4 configure set' and checked with 'p4 configure show'.
+# security=4 is already the default since P4 Server 2026.1; set explicitly so it's visible.
+security=4
+# Only super users may create users: a typo can't silently use up one of the 5 licenses.
+dm.user.noautocreate=2
+# Rotated journals and checkpoints go to the checkpoint directory, not P4ROOT.
+journalPrefix=/p4/checkpoints/p4lab
+# Refuse new work before the disk is full instead of corrupting it (phase 14 fills the disk).
+filesys.P4ROOT.min=1G
+filesys.depot.min=1G
+filesys.P4JOURNAL.min=512M
+# Lets 'p4 monitor show' list running commands (phase 12).
+monitor=1

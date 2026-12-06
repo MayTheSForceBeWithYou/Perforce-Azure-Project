@@ -1,0 +1,9 @@
+# Jenkins. Timeout unlimited: a build must never fail because a ticket expired mid-run.
+# SECURITY trade-off: a stolen svc-jenkins ticket never expires. Rotate the password (which
+# invalidates tickets) with config/p4/admin/rotate-p4-password.sh svc-jenkins.
+Group:	build
+Timeout:	unlimited
+Owners:
+	p4admin
+Users:
+	svc-jenkins

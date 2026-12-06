@@ -1,0 +1,6 @@
+Group:	artists
+Timeout:	43200
+Owners:
+	p4admin
+Users:
+	artist1

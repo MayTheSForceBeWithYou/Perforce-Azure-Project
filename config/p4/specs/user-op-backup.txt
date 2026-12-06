@@ -1,0 +1,8 @@
+# Operator user: for administrators and automation, uses no license, but may run only a
+# restricted command set. Phase 13 tests whether that set covers checkpoints and journal
+# rotation; until then backups run as p4admin (P4_BACKUP_USER in p4lab.env).
+User:	op-backup
+Type:	operator
+Email:	op-backup@p4lab.internal
+FullName:	Backup automation (operator)
+AuthMethod:	perforce

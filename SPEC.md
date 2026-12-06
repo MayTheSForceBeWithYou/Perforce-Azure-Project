@@ -4,7 +4,7 @@
 |---|---|
 | Source prompt | [PROMPT.md](PROMPT.md) |
 | Spec created | 2026-12-05 |
-| Status | **Steps 0–2 and 4 done; Step 3 done except 3.6 (optional exercises); Step 5 next** (see [§12 Build Plan](#12-build-plan-living-checklist)) |
+| Status | **Steps 0–2, 4 and 5 done; Step 3 done except 3.6 (optional exercises); Step 6 next** (see [§12 Build Plan](#12-build-plan-living-checklist)) |
 | Owner of execution | Claude (authoring only — never deploys to the user's subscription) |
 
 This spec turns PROMPT.md into a buildable plan. It records how I read the prompt, the conflicts and gaps I found, the design decisions that settle them, what the deliverable must contain, and how each part will be checked. §12 is the step-by-step plan. I'll update it as work progresses.
@@ -37,7 +37,7 @@ A complete **tutorial repository** (not a deployment): Markdown lessons in numbe
 | C7 | "Azure Backup or a lower-cost alternative." Recovery Services vaults have **soft delete** on by default, which blocks resource group deletion for up to 14 days. | Teardown fails, and protected-instance charges continue. | **Primary: Perforce-native backup** (checkpoint, journal rotation, archive tarball) uploaded to Blob using the VM's managed identity, plus a **managed disk incremental snapshot** exercise. **Azure Backup is optional (AZ-104)** with a scripted teardown: stop protection, delete backup data, handle soft-deleted items, then delete the vault. |
 | C8 | Key Vault soft delete is mandatory, and Log Analytics workspaces also soft-delete. | Redeploying with the same name fails (name already exists in a deleted state). | Purge protection is **off** (lab only, flagged as a security trade-off). The azurerm provider `features {}` block sets `key_vault.purge_soft_delete_on_destroy = true` and `log_analytics_workspace.permanently_delete_on_destroy = true`, and full teardown double-checks with `az keyvault list-deleted`. Names include a deterministic suffix (`random_string` with a fixed `keepers` value stored in state). The rebuild checklist checks for soft-deleted leftovers. |
 | C9 | Perforce free tier: **5 users / 20 workspaces** (confirmed on perforce.com; P4 is the former Helix Core). The Jenkins p4 plugin creates **one workspace per job × node × executor**. | The workspace limit is exceeded silently, and the server drops to a **1,000-file limit** for the whole system (Perforce pricing FAQ, verified 2026-12-05). | Budget the licenses: standard users `p4admin`, `svc-jenkins`, `dev1`, `artist1` (4 of 5, one spare for the permissions failure exercise). Operator and service users need no license (2024.2 admin guide), so backup automation runs as an operator user `op-backup` if the operator command set covers checkpoints and journal rotation (confirm in phase 6). `svc-jenkins` must sync files, which operators can't, so it stays standard. Workspace names use a fixed template with executors = 1 per agent. A `Remove-StaleWorkspaces` admin script and a `p4 license -u` check appear in every phase that creates workspaces. The tutorial shows the workspace count budget. |
-| C10 | Product rebrand: **Helix Core → "P4"** (P4 Server, P4V, and so on). Package names and documentation URLs changed: the old `helix-p4d` packages stop at 2024.x. | Broken install commands and dead links. | Use the new names with "(formerly Helix Core)" on first mention. Install **P4 Server 2026.2** from the `p4-server` package (pinned `2026.2-3151160~noble`) and configure with `/opt/perforce/sbin/configure-p4d.sh`. Details and sources: [reference/verified-facts.md](reference/verified-facts.md). |
+| C10 | Product rebrand: **Helix Core → "P4"** (P4 Server, P4V, and so on). Package names and documentation URLs changed: the old `helix-p4d` packages stop at 2024.x. | Broken install commands and dead links. | Use the new names with "(formerly Helix Core)" on first mention. Install **P4 Server 2026.2** from the `p4-server` package (pinned `2026.2-3151160~noble`) and run it from the lab's own systemd unit (`configure-p4d.sh` isn't used: its flags aren't documented). Details and sources: [reference/verified-facts.md](reference/verified-facts.md). |
 | C11 | Jenkins: the current LTS is **2.580.3** (Nov 2026). **Java 17 support ended** with 2.541.3. Java 21 support is planned to end September 2027. | Install fails on the wrong JDK, or the lab ages onto an unsupported JDK. | Target Jenkins LTS 2.580.3 on **Java 21 (OpenJDK, Ubuntu 24.04 package)**, with a pinned `plugins.txt` installed by `jenkins-plugin-manager --latest false`. Note the move to Java 25 before September 2027. |
 | C12 | "At least one Linux agent and, if cost-effective, one Windows agent." | Windows license plus memory raises cost. | The Windows agent is **off by default** (`deployWindowsAgent=false`), deployed only for its exercise, and has its own teardown. Hourly cost is shown side by side with Linux. |
 | C13 | Subscription quotas. Free trial subscriptions cap regional vCPUs (commonly 4). Three Linux VMs × 2 vCPU = 6. | Deployment fails at quota. | Assumption: **Pay-As-You-Go** subscription. A preflight script checks `az vm list-usage` against the required vCPUs per family and fails clearly. Mark quota values as subscription specific. |
@@ -214,12 +214,13 @@ Perforce-Azure-Project/
 │  └─ agent-linux.yaml
 ├─ config/
 │  ├─ p4/
-│  │  ├─ install-p4d.sh             # idempotent: repo, p4-server package, configure-p4d.sh, ssl, systemd
-│  │  ├─ seed-p4.sh                 # applies specs below via `p4 ... -i`
-│  │  ├─ specs/ (depot-game.txt, stream-*.txt, group-*.txt, user-*.txt, protect.txt, typemap.txt, triggers.txt)
-│  │  ├─ triggers/ (check-submit.py, notify-jenkins.sh)
-│  │  ├─ backup/ (p4-checkpoint.sh, p4-backup-upload.sh, p4-restore.sh, systemd timer/unit)
-│  │  └─ admin/ (remove-stale-workspaces.sh, license-report.sh, rotate-svc-password.sh)
+│  │  ├─ p4lab.env  lib.sh  p4d.service   # settings (no secrets), bash helpers, systemd unit
+│  │  ├─ install-p4d.sh             # idempotent: repo (key fingerprint checked), pinned p4-server, TLS, systemd, backup timer
+│  │  ├─ seed-p4.sh                 # applies specs below via `p4 ... -i`; passwords from Key Vault on stdin
+│  │  ├─ specs/ (user-*, group-*, protect, configurables, depot-game, stream-*, typemap, triggers)
+│  │  ├─ triggers/check-submit.py   # notify-jenkins.sh is added with Jenkins (Step 7)
+│  │  ├─ backup/ (p4-backup.sh, p4-restore.sh, p4-backup.service, p4-backup.timer)
+│  │  └─ admin/ (remove-stale-workspaces.sh, license-report.sh, rotate-p4-password.sh)
 │  ├─ jenkins/
 │  │  ├─ install-jenkins.sh
 │  │  ├─ plugins.txt                # pinned
@@ -417,12 +418,13 @@ Status legend: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blo
 - [x] 4.6 PSScriptAnalyzer clean; 66 Pester tests (names agree with Terraform, tfvars escaping, password strength, catalog vs `-Name`, NSG policy cases, cost math, script conventions such as `SupportsShouldProcess` and no `-auto-approve`)
 
 ### Step 5 — Perforce configuration as code
-- [ ] 5.1 `cloud-init/p4.yaml` (disk mount by LUN, packages, users; no secrets)
-- [ ] 5.2 `install-p4d.sh` (idempotent; non-Unicode, case-sensitive per C17; ssl; systemd; logging config; fail fast on missing prerequisites)
-- [ ] 5.3 Spec files + `seed-p4.sh` (depot, streams, users, groups, protections, typemap, triggers)
-- [ ] 5.4 Triggers (`check-submit.py`: disallowed extensions, empty descriptions, case-only path collisions; `notify-jenkins.sh`)
-- [ ] 5.5 Backup/restore scripts + systemd timer; admin scripts (stale workspaces, license report, rotate svc password)
-- [ ] 5.6 `bash -n` / lint
+- [x] 5.1 `cloud-init/p4.yaml` (disk mount by LUN, packages incl. python3 for the trigger; no secrets). Users are created by `install-p4d.sh`, not cloud-init.
+- [x] 5.2 `install-p4d.sh` (idempotent; signing-key fingerprint checked before trusting the repo; pinned `p4-server`, held; non-Unicode and case-sensitive by default (C17); TLS via `p4d -Gc` in a 0700 `P4SSLDIR`; own hardened systemd unit with documented settings only, since `configure-p4d.sh` flags are undocumented; fails fast if `/p4` isn't mounted)
+- [x] 5.3 Spec files + `seed-p4.sh`: 4 standard users + operator `op-backup`, groups (ticket timeouts), protections (default "everyone is super" table replaced), configurables read back after setting, stream depot `game` with `//game/main` and `//game/dev`, typemap (`+l` binaries), trigger table. Passwords from Key Vault piped on stdin.
+- [x] 5.4 `check-submit.py` (empty description, junk files, case-only collisions at every folder level and inside one changelist) with 8 Python unit tests. **`notify-jenkins.sh` moved to Step 7**, where the Jenkins endpoint and token exist.
+- [x] 5.5 `p4-backup.sh` (online checkpoint → tarball without `db.*` → upload with the managed identity → size check → keep 3 local), `p4-restore.sh` (`--list`, `latest --yes`; old P4ROOT kept; `p4d -jr`; `p4 verify`), daily timer. **`Remove-Lab -Mode Session` backs up first** and refuses to destroy if that fails (`-SkipBackup` to override). Admin: `license-report.sh`, `remove-stale-workspaces.sh` (dry run by default), `rotate-p4-password.sh` (sets from Key Vault, proves login with a throwaway ticket file).
+- [x] 5.6 `tests/Config.Tests.ps1`: `bash -n`, shebang and LF, spec structure, ≤ 5 standard users, every user has a Key Vault secret, groups and protections name real users, streams after parents, trigger scripts exist, pinned version and key match verified-facts, no password arguments. shellcheck 0.11.0 (`-S warning`) runs when installed and is clean.
+- [x] 5.7 Workstation side: `scripts/Invoke-Configure.ps1` (waits for cloud-init, copies `config/p4`, appends Key Vault/storage/FQDN, runs install and seed, prints the TLS fingerprint); `Deploy-Lab.ps1` runs it after secrets; `Test-LabHealth.ps1` checks port 1666, p4d, the backup timer and free-tier usage.
 
 ### Step 6 — Sample game
 - [ ] 6.1 Game source, config, docs, `gen_assets.py` (deterministic binaries)
@@ -431,6 +433,7 @@ Status legend: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blo
 - [ ] 6.4 Seed/import script into `//game/main` plus scripted exercises for lock / shelve / branch / integrate / conflict / label
 
 ### Step 7 — Jenkins configuration as code
+- [ ] 7.0 `config/p4/triggers/notify-jenkins.sh` (`change-commit`, token from Key Vault) and its line in `specs/triggers.txt`
 - [ ] 7.1 `cloud-init/jenkins.yaml`, `install-jenkins.sh` (pinned LTS, Java 21, plugin manager)
 - [ ] 7.2 `plugins.txt` pinned; `casc/jenkins.yaml` (security, KV credentials, agents, p4 global config, Job DSL seed)
 - [ ] 7.3 `Jenkinsfile` (CHANGELIST param, pinned sync, build, test, package, upload via MI, metadata, clear result)
@@ -475,3 +478,4 @@ Status legend: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blo
 | 2026-12-05 | 2 | `terraform/persist/` stack: RG, hardened storage account (Entra only, firewall Deny + workstation IP, soft delete 7 days), three private containers, lifecycle (artifacts 14d, metadata 90d, backups cool at 7d and delete at 30d), `CanNotDelete` lock **on the storage account** (not the RG, so group-scoped policy and role assignments stay editable), `prevent_destroy`, RG budget (80% actual, 100% forecast), allowed-locations policy, inherit-tag policies (project, environment) with Tag Contributor for their identities. Personal values in gitignored `local.auto.tfvars`; subscription from `ARM_SUBSCRIPTION_ID`. Validated: fmt, validate (azurerm 5.16 schema), tflint, 4 mocked `terraform test` runs, built-in policy names checked live (read-only). Nothing deployed. |
 | 2026-12-05 | 3 | `terraform/core/` stack and `modules/linux-vm`, `modules/windows-vm`; baseline `cloud-init/*.yaml`. Network foundation moved into persist so the storage firewall's VNet rules always reference existing subnets (storage IP rules don't cover same-region traffic; the network is free). Core finds persist resources by deterministic name. Validated offline: fmt, validate, tflint, 10 mocked `terraform test` runs, 31 Pester tests. Image URNs and B2s capabilities checked live (read-only). 3.6 deferred. Nothing deployed. |
 | 2026-12-06 | 4 | Workstation scripts: `Deploy-Lab`, `Remove-Lab`, `Update-AccessIp`, `New-LabSecrets`, `Rotate-LabSecrets`, `Test-LabHealth`, `Test-Exposure`, `Test-NoBillableResources`, `Get-LabCostEstimate`, with their shared helpers in `LabCommon.ps1` (names computed like Terraform, so teardown works without state). Fixed leftovers from the B2s switch (preflight default, pricing roles, README, SPEC §1.4, coverage row for encryption at host is now Optional). Pricing script retries HTTP 429. Read-only smoke runs against the author's subscription: `Test-NoBillableResources` (clean), `Test-Exposure`, `Test-LabHealth`, `Remove-Lab -Mode Full -WhatIf`. Deploy, teardown and secret writes were not run. Nothing deployed. |
+| 2026-12-06 | 5 | P4 Server configuration as code in `config/p4` (install, seed, specs, submit trigger, backup/restore with timer, admin scripts) and `scripts/Invoke-Configure.ps1`; Deploy-Lab configures P4, Remove-Lab backs up before a session teardown, Test-LabHealth checks P4. P4 2026.2 admin guide read for SSL, security levels, protections, triggers, typemap modifiers, journals and passwords (verified-facts); `configure-p4d.sh` dropped because its flags are undocumented; unconfirmed items listed in verified-facts and checked by the scripts at run time. 104 Pester tests pass (including shellcheck 0.11.0 at warning level, which found two `ls | grep` pipelines, an unused loop variable and an unfollowable `source`, all fixed) plus 8 Python unit tests. Nothing deployed and no P4 server run: the scripts are untested against a live server. |

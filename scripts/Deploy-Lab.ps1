@@ -14,9 +14,8 @@
       4. Each stack         init -> fmt -check -> validate -> plan -> YOU CONFIRM -> apply
                             -> plan again, which must show no changes (idempotency)
       5. Secrets            scripts/New-LabSecrets.ps1 (only the missing ones)
-      6. Health             scripts/Test-LabHealth.ps1
-
-    The VM software (P4 Server, Jenkins) is configured by the phase lessons that teach it.
+      6. Configure          scripts/Invoke-Configure.ps1 (P4 Server from config/p4)
+      7. Health             scripts/Test-LabHealth.ps1
 
     COST: deploying core starts billing for VMs, disks and public IPs until you run
     scripts/Remove-Lab.ps1. Run scripts/Get-LabCostEstimate.ps1 to see how much per hour.
@@ -70,6 +69,7 @@ param(
     [string] $Environment = 'lab',
 
     [switch] $SkipPreflight,
+    [switch] $SkipConfigure,
     [switch] $SkipHealth
 )
 
@@ -142,11 +142,17 @@ if ('core' -in $ordered -and -not $WhatIfPreference) {
         }
     }
 
+    # 6. Configure the VMs' software.
+    if (-not $SkipConfigure) {
+        Write-Step 'Configure the VMs'
+        & (Join-Path $PSScriptRoot 'Invoke-Configure.ps1') -Environment $Environment | Out-Host
+    }
+
     Write-Step 'How to connect'
     Invoke-LabTerraform -StackPath (Join-Path $tfRoot 'core') -Arguments 'output', 'ssh_commands' | Out-Null
 }
 
-# 6. Health
+# 7. Health
 if (-not $SkipHealth -and -not $WhatIfPreference) {
     Write-Step 'Health check'
     & (Join-Path $PSScriptRoot 'Test-LabHealth.ps1') -Environment $Environment | Out-Host
