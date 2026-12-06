@@ -11,6 +11,8 @@
          the settings in p4lab.env. Not secret: the VM reads secrets itself from Key Vault
       3. install-p4d.sh   apt repository, pinned package, TLS, systemd, backup timer
       4. seed-p4.sh       users, groups, protections, depot, streams, typemap, trigger
+      5. seed-game.sh     imports game/ into //game/main (code as dev1, assets as artist1),
+                          only if the stream is still empty
 
     Jenkins and the agents are added with the Jenkins phase.
 
@@ -64,6 +66,7 @@ if ('p4' -in $Role) {
         Write-Information "==> $($vm.name): copying config/p4" -InformationAction Continue
         Invoke-LabSsh @ssh -Target $target -Command 'rm -rf /tmp/p4lab-config && mkdir -p /tmp/p4lab-config' -Check | Out-Null
         Copy-LabDirectory @ssh -Target $target -LocalPath (Join-Path (Get-LabRepoRoot) 'config' 'p4') -RemotePath '/tmp/p4lab-config/'
+        Copy-LabDirectory @ssh -Target $target -LocalPath (Join-Path (Get-LabRepoRoot) 'game') -RemotePath '/tmp/p4lab-config/'
         $deployValues = @(
             '', '# Added by scripts/Invoke-Configure.ps1 for this deployment.'
             "KEY_VAULT_NAME=$($names.KeyVault)"
@@ -75,9 +78,13 @@ if ('p4' -in $Role) {
             'sudo install -d -m 755 /opt/p4lab/config'
             'sudo rm -rf /opt/p4lab/config/p4'
             'sudo mv /tmp/p4lab-config/p4 /opt/p4lab/config/p4'
+            'sudo rm -rf /opt/p4lab/game && sudo mv /tmp/p4lab-config/game /opt/p4lab/game'
+            'sudo rm -rf /opt/p4lab/game/assets /opt/p4lab/game/out'   # generated: never copied from your PC
+            'sudo chown -R root:root /opt/p4lab/game'
             'sudo chown -R root:root /opt/p4lab/config/p4'
             'sudo find /opt/p4lab/config/p4 -name "*.sh" -exec chmod 755 {} +'
-            "tr -d '' | sudo tee -a /opt/p4lab/config/p4/p4lab.env >/dev/null"   # stdin from Windows may end in CRLF
+            "tr -d '
+' | sudo tee -a /opt/p4lab/config/p4/p4lab.env >/dev/null"   # stdin from Windows may end in CRLF
         ) -join "`n"
         Invoke-LabSsh @ssh -Target $target -Command $install -InputText $deployValues -Check | Out-Null
 
@@ -88,6 +95,10 @@ if ('p4' -in $Role) {
         Write-Information "==> $($vm.name): seed-p4.sh" -InformationAction Continue
         Invoke-LabSsh @ssh -Target $target -Command 'sudo /opt/p4lab/config/p4/seed-p4.sh' -Stream | Out-Null
         if ($LASTEXITCODE -ne 0) { throw 'seed-p4.sh failed (output above).' }
+
+        Write-Information "==> $($vm.name): seed-game.sh" -InformationAction Continue
+        Invoke-LabSsh @ssh -Target $target -Command 'sudo /opt/p4lab/config/p4/seed-game.sh /opt/p4lab/game' -Stream | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw 'seed-game.sh failed (output above).' }
 
         $fp = Invoke-LabSsh @ssh -Target $target -Command 'sudo -u perforce env P4SSLDIR=/p4/ssl "$(systemctl show -p ExecStart p4d | grep -o "path=[^ ;]*" | cut -d= -f2)" -Gf' -Check
         [pscustomobject]@{

@@ -1,0 +1,34 @@
+{
+  "art/tiles.png": {
+    "sha256": "20ad7821f1ad26d94fac0a36fd3ab0259858dc2fbc23c93bf76df00ec9e39acd",
+    "bytes": 20580
+  },
+  "art/title.png": {
+    "sha256": "7e0c6a23f406b318105ddb9d32d1fca41425b1eee8b1ecc862cb96cd926c1729",
+    "bytes": 524652
+  },
+  "audio/lantern.wav": {
+    "sha256": "b1c7596e5d89a9d41b81f2be12c878a6c62a7897502434ff4fd528291e6b103a",
+    "bytes": 35324
+  },
+  "audio/step.wav": {
+    "sha256": "fc9e145a2c042c48a18e7b4692ed4cdfedbc03e6c3c1a0fe20e026094c612e49",
+    "bytes": 3572
+  },
+  "audio/theme.wav": {
+    "sha256": "75aa484e2b172c9bd0e10a362a189bdf44d050e3ac7dfc04dc5345d1a52fa408",
+    "bytes": 441004
+  },
+  "levels/caverns.level": {
+    "sha256": "2038f8eeed5809f1463fb4d6fcf6ff86b15ad80c0afd62761f1694de975bd2f3",
+    "bytes": 3145728
+  },
+  "levels/meadow.level": {
+    "sha256": "45727214af47838f12cf9df543f8a9be5e72994fecd16f0fe98e22daebcde9e4",
+    "bytes": 1048576
+  },
+  "levels/tower.level": {
+    "sha256": "2c9638483f316ecc2cdec995799828dc814badfb29acc16c5a9edf353a1417eb",
+    "bytes": 5242880
+  }
+}

@@ -31,3 +31,10 @@ id_*
 out/
 *.log
 .lab-env.json
+
+# Sample game: generated assets (they live in Perforce, not Git) and build output
+game/assets/
+
+# Python bytecode caches
+__pycache__/
+*.pyc

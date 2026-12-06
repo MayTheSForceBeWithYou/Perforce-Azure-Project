@@ -1,0 +1,7 @@
+{
+  "title": "Lantern Keeper",
+  "level_complete": "Level complete — every lantern is lit.",
+  "level_failed": "Out of steps. The night wins this time.",
+  "blocked": "A wall blocks the way.",
+  "score": "Score: {score}"
+}

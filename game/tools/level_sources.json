@@ -1,0 +1,42 @@
+{
+  "_comment": "Source maps for the .level assets. # wall, . floor, L lantern, S start, E exit. gen_assets.py turns each into a binary level padded to size_mb.",
+  "meadow": {
+    "seed": 1101,
+    "size_mb": 1,
+    "map": [
+      "#######",
+      "#S.L..#",
+      "#.##.L#",
+      "#L...E#",
+      "#######"
+    ]
+  },
+  "caverns": {
+    "seed": 2202,
+    "size_mb": 3,
+    "map": [
+      "###########",
+      "#S..#...L.#",
+      "#.#.#.###.#",
+      "#.#...#L..#",
+      "#.#####.#.#",
+      "#L....#.#E#",
+      "###########"
+    ]
+  },
+  "tower": {
+    "seed": 3303,
+    "size_mb": 5,
+    "map": [
+      "#########",
+      "#E....L.#",
+      "#.#####.#",
+      "#.#L..#.#",
+      "#.#.#.#.#",
+      "#...#...#",
+      "###.#####",
+      "#L....S.#",
+      "#########"
+    ]
+  }
+}
