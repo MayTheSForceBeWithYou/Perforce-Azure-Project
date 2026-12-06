@@ -32,3 +32,18 @@ output "container_names" {
   description = "Container names by purpose."
   value       = { for k, c in azurerm_storage_container.this : k => c.name }
 }
+
+output "virtual_network_id" {
+  description = "Lab VNet ID (the core stack links the private DNS zone to it)."
+  value       = azurerm_virtual_network.lab.id
+}
+
+output "subnet_ids" {
+  description = "Subnet IDs by role (p4, build)."
+  value       = { for k, s in azurerm_subnet.this : k => s.id }
+}
+
+output "application_security_group_ids" {
+  description = "ASG IDs by role (p4, jenkins, agents). Core attaches each VM's NIC to its role's ASG."
+  value       = local.asg
+}

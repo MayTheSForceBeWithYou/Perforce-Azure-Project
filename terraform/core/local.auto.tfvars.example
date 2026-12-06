@@ -1,0 +1,4 @@
+# Copy to local.auto.tfvars (gitignored) and fill in. scripts/Deploy-Lab.ps1 can write it for you.
+alert_email    = "<<YOU SUPPLY: email for budget and monitoring alerts>>"
+workstation_ip = "<<YOU SUPPLY: your public IPv4>>"
+ssh_public_key = "<<YOU SUPPLY: contents of ~/.ssh/p4lab_ed25519.pub>>"

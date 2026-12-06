@@ -3,7 +3,7 @@
 provider "azurerm" {
   # azurerm 5 registers nothing by default. Register only what this stack uses.
   resource_provider_registrations = "none"
-  resource_providers_to_register  = ["Microsoft.Storage", "Microsoft.Consumption", "Microsoft.PolicyInsights"]
+  resource_providers_to_register  = ["Microsoft.Storage", "Microsoft.Network", "Microsoft.Consumption", "Microsoft.PolicyInsights"]
 
   # The storage account has shared keys disabled, so data-plane calls must use Entra ID.
   storage_use_azuread = true

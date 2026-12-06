@@ -2,6 +2,9 @@
 #   cd terraform/persist; terraform init -backend=false; terraform test
 
 mock_provider "azurerm" {
+  # Use the mocked values during plan, so assertions can read IDs.
+  override_during = plan
+
   mock_data "azurerm_client_config" {
     defaults = {
       subscription_id = "11111111-2222-3333-4444-555555555555"
@@ -16,6 +19,16 @@ mock_provider "azurerm" {
   mock_resource "azurerm_resource_group" {
     defaults = {
       id = "/subscriptions/11111111-2222-3333-4444-555555555555/resourceGroups/rg-p4lab-persist-lab"
+    }
+  }
+  mock_resource "azurerm_subnet" {
+    defaults = {
+      id = "/subscriptions/11111111-2222-3333-4444-555555555555/resourceGroups/rg-p4lab-persist-lab/providers/Microsoft.Network/virtualNetworks/vnet-p4lab-lab/subnets/snet-x"
+    }
+  }
+  mock_resource "azurerm_application_security_group" {
+    defaults = {
+      id = "/subscriptions/11111111-2222-3333-4444-555555555555/resourceGroups/rg-p4lab-persist-lab/providers/Microsoft.Network/applicationSecurityGroups/asg-p4lab-x"
     }
   }
   mock_resource "azurerm_storage_account" {
@@ -74,6 +87,46 @@ run "names_and_hardening" {
   assert {
     condition     = length(azurerm_role_assignment.inherit_tag) == 2 && alltrue([for r in azurerm_role_assignment.inherit_tag : r.role_definition_name == "Tag Contributor"])
     error_message = "Each tag-inheritance policy needs Tag Contributor on the group, and nothing more."
+  }
+}
+
+run "network_foundation" {
+  command = plan
+
+  assert {
+    condition = alltrue([for s in azurerm_subnet.this :
+      s.default_outbound_access_enabled == false &&
+      toset([for e in s.service_endpoint : e.service]) == toset(["Microsoft.Storage", "Microsoft.KeyVault"])
+    ])
+    error_message = "Every lab subnet must be private and carry Storage and Key Vault service endpoints."
+  }
+  assert {
+    condition     = length(azurerm_storage_account.persist.network_rules[0].virtual_network_subnet_ids) >= 1
+    error_message = "The storage firewall must admit the lab subnets through VNet rules."
+  }
+  assert {
+    # SECURITY: nothing is open to the whole internet. Every rule's source is either the
+    # workstation address, an ASG, or (for the deny rule) the VNet itself.
+    condition = alltrue(flatten([for n in azurerm_network_security_group.this : [for r in n.security_rule :
+      !contains(["*", "Internet", "0.0.0.0/0"], coalesce(r.source_address_prefix, "asg"))
+    ]]))
+    error_message = "An NSG rule allows traffic from the whole internet."
+  }
+  assert {
+    condition = alltrue([for n in azurerm_network_security_group.this :
+      length([for r in n.security_rule : r if r.name == "deny-other-vnet-inbound" && r.access == "Deny" && r.priority == 4000]) == 1
+    ])
+    error_message = "Each NSG needs the explicit deny-other-vnet-inbound rule at priority 4000."
+  }
+  assert {
+    condition = length([for r in azurerm_network_security_group.this["p4"].security_rule : r
+    if r.destination_port_range == "1666" && r.source_address_prefix == "203.0.113.10"]) == 1
+    error_message = "The P4 NSG must allow 1666 from the workstation."
+  }
+  assert {
+    condition = length([for r in azurerm_network_security_group.this["build"].security_rule : r
+    if r.destination_port_range == "8080" && r.source_address_prefix != null]) == 0
+    error_message = "Jenkins' UI (8080) must never be opened to an address prefix; only ASGs reach it."
   }
 }
 

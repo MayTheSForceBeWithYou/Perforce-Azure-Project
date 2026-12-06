@@ -4,8 +4,8 @@ Infrastructure as code for the lab. Two stacks with separate state: `persist/` (
 
 | Stack | State key | Status |
 |---|---|---|
-| [`persist/`](persist/main.tf) | `persist.tfstate` | written (build step 2) |
-| `core/` | `core.tfstate` | build step 3 |
+| [`persist/`](persist/main.tf) | `persist.tfstate` | written (build steps 2–3: storage, network foundation) |
+| [`core/`](core/main.tf) | `core.tfstate` | written (build step 3) |
 
 Running a stack by hand (the deploy script does the same):
 
