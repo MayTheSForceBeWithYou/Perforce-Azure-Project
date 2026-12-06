@@ -1,4 +1,4 @@
-#Requires -Version 7.2
+#Requires -Version 7.4
 <#
 .SYNOPSIS
     Captures a dated snapshot of Azure list prices for every meter this lab can bill.
@@ -55,19 +55,19 @@ $apiVersion = '2023-01-01-preview'
 # Each query names one billable thing the lab (or an optional exercise) can create.
 # {region} is replaced with -Region. Global = $true means the meter isn't regional.
 $queries = @(
-    @{ Id = 'vm-linux-b2als-v2';   Use = 'core';       Purpose = 'Linux VMs: P4 server, Jenkins controller, Linux agent (Standard_B2als_v2)'
+    @{ Id = 'vm-linux-b2als-v2';   Use = 'alternative'; Purpose = 'Cheaper Linux size if your subscription has Basv2 quota (Standard_B2als_v2, 4 GiB)'
        Filter = "armRegionName eq '{region}' and serviceName eq 'Virtual Machines' and armSkuName eq 'Standard_B2als_v2' and skuName eq 'B2als v2' and productName eq 'Virtual Machines Basv2 Series' and priceType eq 'Consumption'" }
     @{ Id = 'vm-linux-b2ats-v2';   Use = 'alternative'; Purpose = 'Smaller Linux agent option (Standard_B2ats_v2, 1 GiB)'
        Filter = "armRegionName eq '{region}' and serviceName eq 'Virtual Machines' and armSkuName eq 'Standard_B2ats_v2' and skuName eq 'B2ats v2' and productName eq 'Virtual Machines Basv2 Series' and priceType eq 'Consumption'" }
-    @{ Id = 'vm-linux-b2s';        Use = 'alternative'; Purpose = 'Fallback if Basv2 quota is 0: Linux Standard_B2s (BS family, 2 vCPU / 4 GiB)'
+    @{ Id = 'vm-linux-b2s';        Use = 'core';       Purpose = 'Linux VMs: P4 server, Jenkins controller, Linux agent (Standard_B2s, 2 vCPU / 4 GiB)'
        Filter = "armRegionName eq '{region}' and serviceName eq 'Virtual Machines' and armSkuName eq 'Standard_B2s' and skuName eq 'B2s' and productName eq 'Virtual Machines BS Series' and priceType eq 'Consumption'" }
-    @{ Id = 'vm-windows-b2s';      Use = 'alternative'; Purpose = 'Fallback if Basv2 quota is 0: Windows Standard_B2s (4 GiB, license included)'
+    @{ Id = 'vm-windows-b2s';      Use = 'optional';   Purpose = 'Windows build agent (Standard_B2s, 4 GiB), includes the Windows license'
        Filter = "armRegionName eq '{region}' and serviceName eq 'Virtual Machines' and armSkuName eq 'Standard_B2s' and skuName eq 'B2s' and productName eq 'Virtual Machines BS Series Windows' and priceType eq 'Consumption'" }
-    @{ Id = 'vm-windows-b2as-v2';  Use = 'optional';   Purpose = 'Windows build agent (Standard_B2as_v2), includes the Windows license'
+    @{ Id = 'vm-windows-b2as-v2';  Use = 'alternative'; Purpose = 'Windows agent on Basv2 if you have the quota (Standard_B2as_v2), includes the license'
        Filter = "armRegionName eq '{region}' and serviceName eq 'Virtual Machines' and armSkuName eq 'Standard_B2as_v2' and skuName eq 'B2as v2' and productName eq 'Virtual Machines Basv2 Series Windows' and priceType eq 'Consumption'" }
-    @{ Id = 'disk-ssd-e4';         Use = 'core';       Purpose = 'Standard SSD 32 GiB (E4): Linux OS disks and the P4 data disk'
+    @{ Id = 'disk-ssd-e4';         Use = 'core';       Purpose = 'Standard SSD 32 GiB (E4): every OS disk (Linux, and the Windows smalldisk image) and the P4 data disk'
        Filter = "armRegionName eq '{region}' and serviceName eq 'Storage' and productName eq 'Standard SSD Managed Disks' and skuName eq 'E4 LRS' and priceType eq 'Consumption'" }
-    @{ Id = 'disk-ssd-e10';        Use = 'optional';   Purpose = 'Standard SSD 128 GiB (E10): Windows agent OS disk'
+    @{ Id = 'disk-ssd-e10';        Use = 'alternative'; Purpose = 'Standard SSD 128 GiB (E10): a full-size Windows OS disk, for comparison'
        Filter = "armRegionName eq '{region}' and serviceName eq 'Storage' and productName eq 'Standard SSD Managed Disks' and skuName eq 'E10 LRS' and priceType eq 'Consumption'" }
     @{ Id = 'disk-snapshot';       Use = 'core';       Purpose = 'Managed disk incremental snapshots (backup exercise)'
        Filter = "armRegionName eq '{region}' and serviceName eq 'Storage' and productName eq 'Standard SSD Managed Disks' and skuName eq 'Snapshots LRS' and priceType eq 'Consumption'" }
@@ -104,7 +104,8 @@ function Get-RetailPriceItem {
     $uri = "${apiBase}?${query}"
     $items = [System.Collections.Generic.List[object]]::new()
     while ($uri) {
-        $page = Invoke-RestMethod -Uri $uri -Method Get -TimeoutSec 60
+        # The API rate-limits (HTTP 429). Invoke-RestMethod retries 4xx/5xx responses itself.
+        $page = Invoke-RestMethod -Uri $uri -Method Get -TimeoutSec 60 -MaximumRetryCount 6 -RetryIntervalSec 10
         foreach ($item in $page.Items) { $items.Add($item) }
         $uri = $page.NextPageLink
     }

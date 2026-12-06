@@ -1,15 +1,15 @@
 {
   "source": "https://prices.azure.com/api/retail/prices",
   "apiVersion": "2023-01-01-preview",
-  "retrievedUtc": "2026-12-05T20:11:18Z",
+  "retrievedUtc": "2026-12-06T00:30:47Z",
   "region": "eastus2",
   "currency": "USD",
   "note": "Retail pay-as-you-go list prices. Your agreement, credits, currency, or region can change the real price. Regenerate with scripts/Update-PricingSnapshot.ps1.",
   "queries": [
     {
       "id": "vm-linux-b2als-v2",
-      "use": "core",
-      "purpose": "Linux VMs: P4 server, Jenkins controller, Linux agent (Standard_B2als_v2)",
+      "use": "alternative",
+      "purpose": "Cheaper Linux size if your subscription has Basv2 quota (Standard_B2als_v2, 4 GiB)",
       "global": false,
       "filter": "armRegionName eq 'eastus2' and serviceName eq 'Virtual Machines' and armSkuName eq 'Standard_B2als_v2' and skuName eq 'B2als v2' and productName eq 'Virtual Machines Basv2 Series' and priceType eq 'Consumption'",
       "items": [
@@ -50,8 +50,8 @@
     },
     {
       "id": "vm-linux-b2s",
-      "use": "alternative",
-      "purpose": "Fallback if Basv2 quota is 0: Linux Standard_B2s (BS family, 2 vCPU / 4 GiB)",
+      "use": "core",
+      "purpose": "Linux VMs: P4 server, Jenkins controller, Linux agent (Standard_B2s, 2 vCPU / 4 GiB)",
       "global": false,
       "filter": "armRegionName eq 'eastus2' and serviceName eq 'Virtual Machines' and armSkuName eq 'Standard_B2s' and skuName eq 'B2s' and productName eq 'Virtual Machines BS Series' and priceType eq 'Consumption'",
       "items": [
@@ -71,8 +71,8 @@
     },
     {
       "id": "vm-windows-b2s",
-      "use": "alternative",
-      "purpose": "Fallback if Basv2 quota is 0: Windows Standard_B2s (4 GiB, license included)",
+      "use": "optional",
+      "purpose": "Windows build agent (Standard_B2s, 4 GiB), includes the Windows license",
       "global": false,
       "filter": "armRegionName eq 'eastus2' and serviceName eq 'Virtual Machines' and armSkuName eq 'Standard_B2s' and skuName eq 'B2s' and productName eq 'Virtual Machines BS Series Windows' and priceType eq 'Consumption'",
       "items": [
@@ -92,8 +92,8 @@
     },
     {
       "id": "vm-windows-b2as-v2",
-      "use": "optional",
-      "purpose": "Windows build agent (Standard_B2as_v2), includes the Windows license",
+      "use": "alternative",
+      "purpose": "Windows agent on Basv2 if you have the quota (Standard_B2as_v2), includes the license",
       "global": false,
       "filter": "armRegionName eq 'eastus2' and serviceName eq 'Virtual Machines' and armSkuName eq 'Standard_B2as_v2' and skuName eq 'B2as v2' and productName eq 'Virtual Machines Basv2 Series Windows' and priceType eq 'Consumption'",
       "items": [
@@ -114,7 +114,7 @@
     {
       "id": "disk-ssd-e4",
       "use": "core",
-      "purpose": "Standard SSD 32 GiB (E4): Linux OS disks and the P4 data disk",
+      "purpose": "Standard SSD 32 GiB (E4): every OS disk (Linux, and the Windows smalldisk image) and the P4 data disk",
       "global": false,
       "filter": "armRegionName eq 'eastus2' and serviceName eq 'Storage' and productName eq 'Standard SSD Managed Disks' and skuName eq 'E4 LRS' and priceType eq 'Consumption'",
       "items": [
@@ -158,8 +158,8 @@
     },
     {
       "id": "disk-ssd-e10",
-      "use": "optional",
-      "purpose": "Standard SSD 128 GiB (E10): Windows agent OS disk",
+      "use": "alternative",
+      "purpose": "Standard SSD 128 GiB (E10): a full-size Windows OS disk, for comparison",
       "global": false,
       "filter": "armRegionName eq 'eastus2' and serviceName eq 'Storage' and productName eq 'Standard SSD Managed Disks' and skuName eq 'E10 LRS' and priceType eq 'Consumption'",
       "items": [

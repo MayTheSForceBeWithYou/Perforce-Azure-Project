@@ -17,7 +17,7 @@
     Azure region the lab will use. Defaults to eastus2. Quotas and VM sizes are per region.
 
 .PARAMETER VmSize
-    VM size the lab will use for its Linux VMs. Defaults to Standard_B2als_v2. The quota check
+    VM size the lab will use for its Linux VMs. Defaults to Standard_B2s. The quota check
     reads the size's quota family from Azure, so it works for any size.
 
 .PARAMETER IncludeWindowsAgent
@@ -43,7 +43,7 @@ param(
     [string] $Region = 'eastus2',
 
     [ValidatePattern('^Standard_[A-Za-z0-9_]+$')]
-    [string] $VmSize = 'Standard_B2als_v2',
+    [string] $VmSize = 'Standard_B2s',
 
     [switch] $IncludeWindowsAgent,
     [switch] $SkipAzure,
@@ -125,6 +125,11 @@ if ($SkipAzure) {
 } elseif (-not (Get-Command az -ErrorAction SilentlyContinue)) {
     Add-Check FAIL 'Azure checks' 'skipped: the Azure CLI is missing'
 } else {
+    # Resource Graph searches the whole subscription at once; the teardown check uses it.
+    $null = & az extension show --name resource-graph --output none 2>&1
+    if ($LASTEXITCODE -eq 0) { Add-Check PASS 'Azure CLI extension resource-graph' }
+    else { Add-Check FAIL 'Azure CLI extension resource-graph' 'not installed (Test-NoBillableResources.ps1 needs it)' 'az extension add --name resource-graph' }
+
     $account = $null
     try { $account = Invoke-Az account show --output json -Json } catch {
         Add-Check FAIL 'Azure sign-in' 'not signed in' "az login   then   az account set --subscription '<name>'"

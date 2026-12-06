@@ -7,7 +7,7 @@ Infrastructure as code for the lab. Two stacks with separate state: `persist/` (
 | [`persist/`](persist/main.tf) | `persist.tfstate` | written (build steps 2–3: storage, network foundation) |
 | [`core/`](core/main.tf) | `core.tfstate` | written (build step 3) |
 
-Running a stack by hand (the deploy script does the same):
+Normally you deploy and tear down with [`scripts/Deploy-Lab.ps1`](../scripts/Deploy-Lab.ps1) and [`scripts/Remove-Lab.ps1`](../scripts/Remove-Lab.ps1). Running a stack by hand does the same steps:
 
 ```powershell
 $env:ARM_SUBSCRIPTION_ID = az account show --query id -o tsv
