@@ -9,6 +9,7 @@ mock_provider "azurerm" {
     defaults = {
       subscription_id = "11111111-2222-3333-4444-555555555555"
       tenant_id       = "00000000-0000-0000-0000-000000000000"
+      object_id       = "aaaaaaaa-0000-0000-0000-000000000001"
     }
   }
   mock_data "azurerm_policy_definition" {
@@ -29,6 +30,11 @@ mock_provider "azurerm" {
   mock_resource "azurerm_application_security_group" {
     defaults = {
       id = "/subscriptions/11111111-2222-3333-4444-555555555555/resourceGroups/rg-p4lab-persist-lab/providers/Microsoft.Network/applicationSecurityGroups/asg-p4lab-x"
+    }
+  }
+  mock_resource "azurerm_key_vault" {
+    defaults = {
+      id = "/subscriptions/11111111-2222-3333-4444-555555555555/resourceGroups/rg-p4lab-persist-lab/providers/Microsoft.KeyVault/vaults/kv-p4lab-lab-666ff6cc"
     }
   }
   mock_resource "azurerm_storage_account" {
@@ -152,4 +158,26 @@ run "rejects_bad_environment" {
     environment = "Lab-1"
   }
   expect_failures = [var.environment]
+}
+
+run "key_vault" {
+  command = plan
+
+  assert {
+    condition     = azurerm_key_vault.lab.name == "kv-p4lab-lab-666ff6cc" && length(azurerm_key_vault.lab.name) <= 24
+    error_message = "Key Vault name must follow the subscription-derived rule and fit in 24 characters."
+  }
+  assert {
+    condition = (
+      azurerm_key_vault.lab.rbac_authorization_enabled &&
+      azurerm_key_vault.lab.network_acls[0].default_action == "Deny" &&
+      contains(azurerm_key_vault.lab.network_acls[0].ip_rules, "203.0.113.10") &&
+      length(azurerm_key_vault.lab.network_acls[0].virtual_network_subnet_ids) >= 1 # the mock gives both subnets one id
+    )
+    error_message = "Key Vault must use RBAC and a deny-by-default firewall that admits the workstation and both lab subnets."
+  }
+  assert {
+    condition     = azurerm_role_assignment.learner_secrets_officer.role_definition_name == "Key Vault Secrets Officer" && azurerm_role_assignment.learner_secrets_officer.scope == azurerm_key_vault.lab.id
+    error_message = "You get Key Vault Secrets Officer on the vault only."
+  }
 }

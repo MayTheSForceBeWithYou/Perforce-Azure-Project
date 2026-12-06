@@ -39,11 +39,11 @@ output "ssh_commands" {
 }
 
 output "key_vault_name" {
-  value = azurerm_key_vault.lab.name
+  value = data.azurerm_key_vault.lab.name
 }
 
 output "key_vault_uri" {
-  value = azurerm_key_vault.lab.vault_uri
+  value = data.azurerm_key_vault.lab.vault_uri
 }
 
 output "log_analytics_workspace_id" {

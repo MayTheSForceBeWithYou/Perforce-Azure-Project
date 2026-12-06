@@ -75,17 +75,19 @@ foreach ($rule in @($sa.networkRuleSet.ipRules)) {
     if ($rule.ipAddressOrRange -ne $WorkstationIp) { Add-Finding $sa.name "firewall allows $($rule.ipAddressOrRange), which isn't your workstation" }
 }
 
-# Key Vault and public IPs (core: only during a session)
+# Key Vault (persist stack)
+$kv = $null
+try { $kv = Invoke-Az keyvault show --name $names.KeyVault --output json -Json } catch { Write-Verbose "No vault: $_" }
+if ($kv) {
+    if ($kv.properties.networkAcls.defaultAction -ne 'Deny') { Add-Finding $kv.name "firewall default action is $($kv.properties.networkAcls.defaultAction), not Deny" }
+    foreach ($rule in @($kv.properties.networkAcls.ipRules)) {
+        if (($rule.value -replace '/32$', '') -ne $WorkstationIp) { Add-Finding $kv.name "firewall allows $($rule.value), which isn't your workstation" }
+    }
+}
+
+# Public IPs (core: only during a session)
 $publicIps = @()
 if ((Invoke-Az group exists --name $names.CoreResourceGroup) -eq 'true') {
-    $kv = $null
-    try { $kv = Invoke-Az keyvault show --name $names.KeyVault --output json -Json } catch { Write-Verbose "No vault: $_" }
-    if ($kv) {
-        if ($kv.properties.networkAcls.defaultAction -ne 'Deny') { Add-Finding $kv.name "firewall default action is $($kv.properties.networkAcls.defaultAction), not Deny" }
-        foreach ($rule in @($kv.properties.networkAcls.ipRules)) {
-            if (($rule.value -replace '/32$', '') -ne $WorkstationIp) { Add-Finding $kv.name "firewall allows $($rule.value), which isn't your workstation" }
-        }
-    }
     $publicIps = @(Invoke-Az network public-ip list --resource-group $names.CoreResourceGroup --query '[].{name:name, address:ipAddress, fqdn:dnsSettings.fqdn}' --output json -Json)
 }
 

@@ -140,7 +140,7 @@ The storage and Key Vault firewalls allow the two subnets (phase 3). That only w
 
 ### Your address will change
 
-`Update-AccessIp.ps1` writes your current public IP into each stack's `local.auto.tfvars` and applies it. The NSG rules, the storage firewall and the Key Vault firewall all follow from that one variable. Phase 14's [network exercise](../p14-failure-injection/f06-network-access/README.md) practices the symptoms.
+`Update-AccessIp.ps1` writes your current public IP into the persist stack's `local.auto.tfvars` and applies it. The NSG rules, the storage firewall and the Key Vault firewall all live in persist and follow from that one variable. Phase 14's [network exercise](../p14-failure-injection/f06-network-access/README.md) practices the symptoms.
 
 ## 12. Common errors and troubleshooting
 

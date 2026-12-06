@@ -14,9 +14,12 @@
 
     The secrets and who uses them are listed by Get-LabSecretCatalog in scripts/lib/LabCommon.ps1.
 
-    Needs: the core stack deployed (it creates the vault), your workstation IP allowed by
-    the vault firewall (Update-AccessIp.ps1), and the Key Vault Secrets Officer role, which
-    the core stack grants you. A new role assignment can take a few minutes to work.
+    Needs: the persist stack deployed (it creates the vault and grants you the Key Vault
+    Secrets Officer role), and your workstation IP allowed by the vault firewall
+    (Update-AccessIp.ps1). A new role assignment can take a few minutes to work.
+
+    The vault persists between sessions, like the P4 backups: a P4 server restored next
+    session finds the same passwords here.
 
 .PARAMETER Environment
     Lab environment name. Defaults to lab.
@@ -42,7 +45,7 @@ $vault = $ctx.Names.KeyVault
 
 try { $existing = Get-LabKeyVaultSecretName -VaultName $vault }
 catch {
-    throw "Can't list secrets in $vault. Is the core stack deployed, is your IP current (Update-AccessIp.ps1), and has your Key Vault Secrets Officer role had a few minutes to take effect? ($_)"
+    throw "Can't list secrets in $vault. Is the persist stack deployed, is your IP current (Update-AccessIp.ps1), and has your Key Vault Secrets Officer role had a few minutes to take effect? ($_)"
 }
 
 foreach ($entry in Get-LabSecretCatalog) {

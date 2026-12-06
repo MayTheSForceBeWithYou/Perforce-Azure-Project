@@ -19,12 +19,12 @@ locals {
       p4-secrets = {
         principal = module.linux_vm["p4"].principal_id
         role      = "Key Vault Secrets User"
-        scope     = azurerm_key_vault.lab.id
+        scope     = data.azurerm_key_vault.lab.id
       }
       jenkins-secrets = {
         principal = module.linux_vm["jenkins"].principal_id
         role      = "Key Vault Secrets User"
-        scope     = azurerm_key_vault.lab.id
+        scope     = data.azurerm_key_vault.lab.id
       }
     },
     merge([for k, p in local.agent_principals : {
@@ -51,13 +51,8 @@ resource "azurerm_role_assignment" "vm" {
 }
 
 # SECURITY: you, the person running Terraform. Owner on the subscription doesn't include
-# data access, so these are needed to write secrets and download artifacts.
-resource "azurerm_role_assignment" "learner_secrets_officer" {
-  scope                = azurerm_key_vault.lab.id
-  role_definition_name = "Key Vault Secrets Officer"
-  principal_id         = data.azurerm_client_config.current.object_id
-}
-
+# data access, so this is needed to download artifacts. (Your Key Vault role is in the
+# persist stack, with the vault.)
 resource "azurerm_role_assignment" "learner_blob_reader" {
   scope                = data.azurerm_storage_account.persist.id
   role_definition_name = "Storage Blob Data Reader"

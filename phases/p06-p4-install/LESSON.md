@@ -37,7 +37,7 @@ Install and configure P4 Server with one idempotent command, connect to it from 
 ## 4. Prerequisites
 
 - Phase 5. If you tore down at the end of it, start a session: `./scripts/Deploy-Lab.ps1 -SkipConfigure`.
-- Each new session starts the P4 server from scratch (seeded with the sample game). Phase 13 shows how to restore the backup `Remove-Lab.ps1` takes, so later sessions can continue where you stopped.
+- The first time, the P4 server starts empty and is seeded with the sample game. In later sessions `Invoke-Configure.ps1` restores the backup `Remove-Lab.ps1` took, so you continue where you stopped (section 11). Phase 13 looks at backups in depth.
 
 ## 5. Estimated time
 
@@ -66,7 +66,9 @@ Core's **$0.154 per hour** while it exists. P4 itself is free (the free tier).
 ./scripts/Invoke-Configure.ps1 -Role p4
 ```
 
-It copies `config/p4`, `config/common` and `game/` to `/opt/p4lab` on the VM, then runs `install-p4d.sh`, `seed-p4.sh` and `seed-game.sh`. It ends by printing the server's P4PORT and **TLS fingerprint**. Note the fingerprint.
+It copies `config/p4`, `config/common` and `game/` to `/opt/p4lab` on the VM, then runs `install-p4d.sh`, restores the newest backup if this is a new, empty server and a backup exists, and runs `seed-p4.sh` and `seed-game.sh`. It ends by printing the server's P4PORT and **TLS fingerprint**. Note the fingerprint.
+
+The first time, there's no backup yet: the output says `No backup in … yet: starting a new server`, and `seed-game.sh` imports the sample game.
 
 ### 8.2 A P4 client on your workstation
 
@@ -181,6 +183,16 @@ The server is **case-sensitive**, the Linux default. Windows and macOS workspace
 ### Trust is about identity, not encryption
 
 TLS encrypts either way. The fingerprint is how p4 knows it's talking to *your* server. `Enter-LabP4.ps1` reads the fingerprint from the server **over SSH**, a channel you already authenticated through the VM's host key, and installs that exact value with `p4 trust -i`. If someone intercepted port 1666, p4 would refuse to connect.
+
+### Starting a session from the last backup
+
+`Remove-Lab.ps1 -Mode Session` backs the server up before it deletes the VM. The next session's VM has an empty `/p4`, so `Invoke-Configure.ps1` runs [`p4-restore.sh`](../../config/p4/backup/p4-restore.sh) `latest --yes --if-new-server`:
+
+1. If `/p4/root/.p4lab-initialized` exists, the server already holds lab data: nothing happens. `seed-game.sh` writes that marker after the first import, and because it's inside the P4 root, every backup carries it.
+2. If there's no backup in `p4-backups` yet, nothing happens: a new server.
+3. Otherwise it downloads the newest backup, rebuilds the database from its checkpoint (`p4d -jr`), starts p4d and runs `p4 verify`.
+
+`seed-p4.sh` then re-applies the users, groups and protections from Git (a no-op if nothing changed), and `seed-game.sh` sees the marker and imports nothing. The passwords still work because the Key Vault is in the persist stack and survives the teardown. Anything submitted after the last backup is lost: that's the **recovery point**. To start a new session with an empty server instead, run `./scripts/Invoke-Configure.ps1 -Role p4 -FreshP4`.
 
 ### Passwords without exposure
 

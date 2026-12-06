@@ -9,7 +9,8 @@
         VM and its data disk are about to be deleted. If the backup fails, nothing is
         destroyed (use -SkipBackup to go ahead anyway and lose what changed since the last one).
         Then destroys the optional exercise stacks and the core stack with Terraform. Keeps the
-        persist stack (P4 backups, artifacts, the network skeleton) and the remote state.
+        persist stack (P4 backups, artifacts, the network skeleton, and the Key Vault, so the
+        next session's restored P4 Server finds the same passwords) and the remote state.
         Then checks that only those two resource groups remain.
 
     -Mode Full      (end of the course, or to start completely fresh)
@@ -18,7 +19,7 @@
              deleted with the Azure CLI, after its delete locks are removed. The persist
              storage account has prevent_destroy in Terraform and a CanNotDelete lock in
              Azure, so `terraform destroy` refuses it on purpose: this is the deliberate
-             way past both. YOUR P4 BACKUPS ARE DELETED.
+             way past both. YOUR P4 BACKUPS AND THE LAB'S SECRETS ARE DELETED.
           2. Soft-deleted Key Vaults named kv-p4lab-* are purged, so the names are free.
           3. The Terraform state resource group is deleted last, and the local backend
              settings file with it.
@@ -118,7 +119,7 @@ if (-not $VerifyOnly) {
         $groups = @(Invoke-Az group list --query "[?starts_with(name, 'rg-p4lab-')].name" --output json -Json |
                 Where-Object { $_ -ne $names.StateResourceGroup })
         foreach ($rg in $groups) {
-            $what = if ($rg -eq $names.PersistResourceGroup) { 'Delete the group, its delete locks and ALL P4 BACKUPS AND ARTIFACTS in it' } else { 'Delete the group and everything in it' }
+            $what = if ($rg -eq $names.PersistResourceGroup) { 'Delete the group, its delete locks, the Key Vault and ALL P4 BACKUPS AND ARTIFACTS in it' } else { 'Delete the group and everything in it' }
             if (-not $PSCmdlet.ShouldProcess($rg, $what)) { continue }
             Write-Step "Delete resource group $rg"
             foreach ($lockId in @(Invoke-Az lock list --resource-group $rg --query '[].id' --output json -Json)) {

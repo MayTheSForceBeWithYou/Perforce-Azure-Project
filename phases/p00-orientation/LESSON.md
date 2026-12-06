@@ -119,10 +119,10 @@ A small studio's pipeline: artists and programmers submit to **P4 Server**, a su
 | Resource group | Holds | Deleted |
 |---|---|---|
 | `rg-p4lab-tfstate` | Terraform's state | Only by a full teardown |
-| `rg-p4lab-persist-lab` | P4 backups, artifacts, the network skeleton, governance | Only by a full teardown |
-| `rg-p4lab-core-lab` | VMs, disks, IPs, Key Vault, monitoring | At the end of **every** session |
+| `rg-p4lab-persist-lab` | P4 backups, artifacts, the network skeleton, the Key Vault, governance | Only by a full teardown |
+| `rg-p4lab-core-lab` | VMs, disks, IPs, monitoring | At the end of **every** session |
 
-The network lives in persist because it's free and because the storage firewall must always point at subnets that exist. Everything billed by the hour lives in core.
+The network lives in persist because it's free and because the storage firewall must always point at subnets that exist. The Key Vault lives there because it has no standing charge and the P4 backups need it: a restored server expects the same passwords. Everything billed by the hour lives in core.
 
 ### The safety rules
 

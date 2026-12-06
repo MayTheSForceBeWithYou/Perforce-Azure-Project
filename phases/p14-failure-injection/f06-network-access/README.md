@@ -57,7 +57,7 @@ The rules allow `203.0.113.10`, not your address. Your packets match no Allow ru
 ./phases/p14-failure-injection/f06-network-access/repair.ps1
 ```
 
-It runs `scripts/Update-AccessIp.ps1 -Force`: your current address goes into each stack's `local.auto.tfvars`, and Terraform applies it. The plan shows Terraform **reverting the hand-made change**. It also updates the storage and Key Vault firewalls, which a portal edit of the NSG alone would have missed.
+It runs `scripts/Update-AccessIp.ps1 -Force`: your current address goes into the persist stack's `local.auto.tfvars`, and Terraform applies it. The plan shows Terraform **reverting the hand-made change**. It also updates the storage and Key Vault firewalls, which a portal edit of the NSG alone would have missed.
 
 ## Verify
 

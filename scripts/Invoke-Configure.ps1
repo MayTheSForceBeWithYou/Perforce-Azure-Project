@@ -11,6 +11,8 @@
                copies config/p4, config/common and game/ to /opt/p4lab, adds this deployment's
                values (Key Vault, storage account, public FQDN), then
                install-p4d.sh   apt repository, pinned package, TLS, systemd, backup timer
+               p4-restore.sh    on a NEW server only: the latest backup from p4-backups, so
+                                you continue where the last session ended (-FreshP4 skips it)
                seed-p4.sh       users, groups, protections, depot, streams, typemap, triggers
                seed-game.sh     imports game/ into //game/main (only if the stream is empty)
 
@@ -34,6 +36,9 @@
 .PARAMETER Role
     What to configure: p4, agents, jenkins. Defaults to all three, in that order.
 
+.PARAMETER FreshP4
+    Don't restore the latest P4 backup on a new server: start from the seed instead.
+
 .EXAMPLE
     ./scripts/Invoke-Configure.ps1
 
@@ -51,7 +56,10 @@ param(
 
     [string] $AdminUsername = 'p4labadmin',
 
-    [string] $SshKeyPath = (Join-Path $HOME '.ssh' 'p4lab_ed25519')
+    [string] $SshKeyPath = (Join-Path $HOME '.ssh' 'p4lab_ed25519'),
+
+    # Start P4 from the seed instead of restoring the latest backup.
+    [switch] $FreshP4
 )
 
 Set-StrictMode -Version Latest
@@ -122,6 +130,15 @@ if ('p4' -in $Role) {
             "KEY_VAULT_NAME=$($names.KeyVault)", "STORAGE_ACCOUNT=$($names.StorageAccount)", "P4_FQDN=$($vm.fqdn)")
         Write-Step "$($vm.name): install-p4d.sh"
         Invoke-Remote $vm.publicIp 'sudo P4LAB_ENV=/opt/p4lab/config/p4/p4lab.env /opt/p4lab/config/p4/install-p4d.sh' 'install-p4d.sh'
+        if ($FreshP4) {
+            Write-Information '-FreshP4: not restoring any backup.' -InformationAction Continue
+        } else {
+            # A new server (new VM, new data disk) gets the latest backup, so you continue where
+            # the last session's Remove-Lab backup left off. Does nothing on a server that
+            # already holds lab data, or when there's no backup yet.
+            Write-Step "$($vm.name): restore the latest backup, if this is a new server"
+            Invoke-Remote $vm.publicIp 'sudo /opt/p4lab/config/p4/backup/p4-restore.sh latest --yes --if-new-server' 'p4-restore.sh'
+        }
         Write-Step "$($vm.name): seed-p4.sh"
         Invoke-Remote $vm.publicIp 'sudo /opt/p4lab/config/p4/seed-p4.sh' 'seed-p4.sh'
         Write-Step "$($vm.name): seed-game.sh"
@@ -169,8 +186,18 @@ if ('jenkins' -in $Role) {
         Write-Step "$($vm.name): install-jenkins.sh"
         Invoke-Remote $vm.publicIp 'sudo P4LAB_ENV=/opt/p4lab/config/jenkins/jenkins.env /opt/p4lab/config/jenkins/install-jenkins.sh' 'install-jenkins.sh'
 
-        # The P4 trigger's token: created once, straight into Key Vault.
-        if ('jenkins-p4-trigger-token' -notin (Get-LabKeyVaultSecretName -VaultName $names.KeyVault)) {
+        # The P4 trigger's token. The vault outlives Jenkins (a new controller every session),
+        # so a stored token may belong to a Jenkins that no longer exists: test it against this
+        # one (the token goes to curl on stdin) and create a new one only if it's refused.
+        $tokenWorks = $false
+        $stored = Get-LabKeyVaultSecretValue -VaultName $names.KeyVault -Name 'jenkins-p4-trigger-token'
+        if ($stored) {
+            $probe = "user = `"p4-trigger:$([System.Net.NetworkCredential]::new('', $stored).Password)`""
+            $check = Invoke-LabSsh @ssh -Target $vm.publicIp -Command 'curl -sf -K - http://localhost:8080/whoAmI/api/json' -InputText $probe
+            $tokenWorks = ($check.Exit -eq 0 -and $check.Output -match '"name"\s*:\s*"p4-trigger"')
+            $probe = $null; $stored = $null
+        }
+        if (-not $tokenWorks) {
             Write-Step "$($vm.name): creating the P4 trigger's API token (stored in Key Vault, not shown)"
             $r = Invoke-LabSsh @ssh -Target $vm.publicIp -Command 'sudo /opt/p4lab/config/jenkins/new-trigger-token.sh 2>/dev/null'
             $token = ($r.Output -split "`n")[-1].Trim()

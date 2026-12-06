@@ -15,6 +15,7 @@ flowchart LR
   subgraph persist["rg-p4lab-persist-lab (persistent between sessions)"]
     sa[("stp4lablab…<br/>p4-backups · artifacts · build-metadata<br/>firewall: Deny by default")]
     lock["Delete lock on the storage account"]
+    kv["kv-p4lab-lab-…<br/>Key Vault (RBAC)"]
     subgraph vnet["vnet-p4lab-lab 10.40.0.0/16"]
       subgraph snetp4["snet-p4 10.40.1.0/24 · nsg-p4lab-p4"]
         p4vm["vm-p4-01<br/>P4 Server ssl:1666<br/>data disk /p4"]
@@ -29,7 +30,6 @@ flowchart LR
   end
 
   subgraph core["rg-p4lab-core-lab (deleted at the end of every session)"]
-    kv["kv-p4lab-lab-…<br/>Key Vault (RBAC)"]
     law["log-p4lab-lab<br/>Log Analytics"]
     dns["p4lab.internal<br/>Private DNS"]
     alerts["Alerts · action group · budget · policy: VM sizes"]
@@ -71,6 +71,7 @@ Lifecycle: **Core** is part of the main path; **Optional** is an exercise with i
 | `vnet-p4lab-lab`, `snet-p4`, `snet-build` | Virtual network, subnets | Private network; subnets are private (no default outbound) with Storage and Key Vault service endpoints | 10.40.0.0/16 | Private | — | free | Virtual networks and subnets; service endpoints | Core · Persistent |
 | `nsg-p4lab-p4`, `nsg-p4lab-build` | Network security groups | Allow only your /32 to SSH and P4, and role-to-role traffic inside; deny the rest | — | Rules for your public /32 only | — | free | Create and configure NSGs | Core · Persistent |
 | `asg-p4lab-p4`, `asg-p4lab-jenkins`, `asg-p4lab-agents` | Application security groups | Name roles in NSG rules instead of IP addresses | — | — | — | free | Configure ASGs | Core · Persistent |
+| `kv-p4lab-lab-<suffix>` | Key Vault | Every lab secret, kept between sessions so a restored P4 Server finds the same passwords; RBAC mode; 7-day soft delete, purged by a full teardown | Standard | Firewall Deny; allows your IP and the lab subnets | You (Secrets Officer); P4 and Jenkins identities (Secrets User, assigned by core each session) | Operations only, no standing charge | Key Vault; RBAC at resource scope | Core · Persistent |
 | `rg-p4lab-core-lab` | Resource group | Everything that is rebuilt each session | — | — | — | free | Manage resource groups | Core · Session |
 | `vm-p4-01` | Virtual machine | P4 Server 2026.2, TLS on 1666 | Standard_B2s, Ubuntu 24.04, trusted launch | Public IP; NSG allows SSH and 1666 from your /32 | System-assigned managed identity (backups container, Key Vault) | Compute hours | Create a VM; VM sizes; managed identities | Core · Session |
 | `datadisk-vm-p4-01-lun0` | Managed disk | `/p4`: P4 root, journal, checkpoints, logs | Standard SSD E4, 32 GiB | — | — | Disk-month, even while the VM is stopped | Manage VM disks | Core · Session |
@@ -81,7 +82,6 @@ Lifecycle: **Core** is part of the main path; **Optional** is an exercise with i
 | `osdisk-vm-*` | Managed disks | OS disks | Standard SSD E4, 32 GiB | — | — | Disk-month | Manage VM disks | Core · Session |
 | `nic-vm-*` | Network interfaces | Private IP, ASG membership | — | — | — | free | Network interfaces | Core · Session |
 | shutdown schedules | DevTest Labs schedules | Stop the VMs at 22:00 UTC if you forget | — | — | — | free | VM maintenance | Core · Session |
-| `kv-p4lab-lab-<suffix>` | Key Vault | Every lab secret; RBAC mode; 7-day soft delete, purged on destroy | Standard | Firewall Deny; allows your IP and the lab subnets | You (Secrets Officer); P4 and Jenkins identities (Secrets User) | Operations (fractions of a cent) | Key Vault; RBAC at resource scope | Core · Session |
 | `p4lab.internal` | Private DNS zone | `vm-p4-01.p4lab.internal` and friends; VMs register themselves | — | Private | — | Per zone, per month | Configure private DNS zones | Core · Session |
 | `log-p4lab-lab` | Log Analytics workspace | Syslog, performance, Key Vault and Storage logs | PerGB2018 (pay as you go), 30-day retention, 0.5 GB/day cap | — | — | GB ingested | Log Analytics; queries | Core · Session |
 | `dcr-p4lab-linux-lab` (+ `-windows-`) | Data collection rules | What the Azure Monitor Agent collects | — | — | — | free (ingestion is billed in the workspace) | Configure monitoring | Core · Session |
@@ -102,7 +102,8 @@ The Terraform that defines each: [`terraform/persist/`](../terraform/persist/mai
 
 ## Choices worth knowing
 
-- **Two Terraform stacks.** `persist` holds what must survive (backups, the network skeleton); `core` holds everything billed by the hour. A session teardown destroys only core. [Cost model](cost-model.md) has the numbers.
+- **Two Terraform stacks.** `persist` holds what must survive (backups, the network skeleton, the Key Vault); `core` holds everything billed by the hour. A session teardown destroys only core. [Cost model](cost-model.md) has the numbers.
+- **Each session picks up where the last one ended.** `Remove-Lab.ps1 -Mode Session` backs up P4 before deleting the VM. The next session's `Invoke-Configure.ps1` finds an empty server and restores the newest backup onto it ([`p4-restore.sh`](../config/p4/backup/p4-restore.sh) `latest --if-new-server`); the vault, kept in persist, still holds the passwords that backup expects. Jenkins is rebuilt from configuration as code, so its build history starts again, but the artifacts and build metadata stay in storage. The Jenkins trigger token is tested against the new Jenkins and recreated only if it's refused. `Invoke-Configure.ps1 -FreshP4` skips the restore.
 - **Public IPs with a /32 allowlist** for access, chosen over Bastion, VPN and just-in-time access on cost and simplicity. [Access options](access-options.md) compares them.
 - **No secret in Terraform.** Terraform creates the vault and its role assignments; [`scripts/New-LabSecrets.ps1`](../scripts/New-LabSecrets.ps1) generates the values and writes them straight to Key Vault. The one exception is the optional Windows agent's local administrator password, which Windows requires at creation.
 - **Managed identities everywhere.** No VM holds a key or a SAS token: each asks the instance metadata service for a token for its own identity, and that identity has one data role on one container or the vault.

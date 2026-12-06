@@ -9,7 +9,7 @@
 
       1. Preflight          scripts/Test-Preflight.ps1 (tools, sign-in, roles, quota)
       2. Remote state       scripts/Initialize-TfState.ps1 (creates or re-checks it)
-      3. Personal values    writes your email, public IP and SSH public key into each stack's
+      3. Personal values    writes your email, public IP (persist) and SSH public key (core) into each stack's
                             gitignored local.auto.tfvars (no secrets: these aren't secret)
       4. Each stack         init -> fmt -check -> validate -> plan -> YOU CONFIRM -> apply
                             -> plan again, which must show no changes (idempotency)
@@ -107,7 +107,7 @@ foreach ($name in $ordered) {
     elseif (-not (Get-LabTfvarsValue -Path $file -Name alert_email)) {
         throw "No alert email set for the $name stack. Run again with -AlertEmail you@example.com (saved for next time)."
     }
-    Set-LabTfvarsValue -Path $file -Name workstation_ip -Value $WorkstationIp | Out-Null
+    if ($name -eq 'persist') { Set-LabTfvarsValue -Path $file -Name workstation_ip -Value $WorkstationIp | Out-Null }
     if ($name -eq 'core') {
         if (-not (Test-Path -LiteralPath $SshPublicKeyPath)) {
             throw "No SSH public key at $SshPublicKeyPath. Create the lab key pair with: ssh-keygen -t ed25519 -f `"$HOME/.ssh/p4lab_ed25519`" -C p4lab"
@@ -129,8 +129,10 @@ foreach ($name in $ordered) {
     }
 }
 
-if ('core' -in $ordered -and -not $WhatIfPreference) {
-    # 5. Secrets. Your Key Vault role was just created and can take a few minutes to work.
+if (-not $WhatIfPreference) {
+    # 5. Secrets, in the persist stack's vault: only the missing ones, so a redeploy never
+    #    changes a password a restored P4 server uses. A new Key Vault role can take a few
+    #    minutes to work.
     Write-Step 'Secrets'
     $deadline = [DateTime]::UtcNow.AddMinutes(6)
     while ($true) {
@@ -142,6 +144,9 @@ if ('core' -in $ordered -and -not $WhatIfPreference) {
         }
     }
 
+}
+
+if ('core' -in $ordered -and -not $WhatIfPreference) {
     # 6. Configure the VMs' software.
     if (-not $SkipConfigure) {
         Write-Step 'Configure the VMs'
