@@ -24,35 +24,7 @@ if [[ -n "$(p4u "$P4_SUPER_USER" files -m1 "$STREAM/..." 2>/dev/null)" ]]; then
   exit 0
 fi
 
-WORK="$(mktemp -d /p4/seed.XXXXXX)"
-CLIENTS=()
-cleanup() {
-  local c
-  for c in "${CLIENTS[@]}"; do p4u "$P4_SUPER_USER" client -d -f "$c" >/dev/null 2>&1 || true; done
-  rm -rf "$WORK"
-}
-trap cleanup EXIT
-
-# A workspace on the stream, rooted in $WORK, storing text with Unix line endings so the
-# depot holds the same bytes whoever submits (Windows workspaces default to CRLF on disk).
-# Sets ROOT. (Not echoed: inside a $(...) subshell the CLIENTS list would be lost, and the
-# cleanup would leave the workspace behind.)
-new_workspace() {
-  local user="$1" name="$2"
-  ROOT="$WORK/$name"
-  mkdir -p "$ROOT"
-  p4u "$user" client -o -S "$STREAM" "$name" |
-    sed -e "s#^Root:.*#Root:\t$ROOT#" -e "s#^LineEnd:.*#LineEnd:\tunix#" |
-    p4u "$user" client -i >/dev/null
-  CLIENTS+=("$name")
-}
-
-submit_all() {
-  local user="$1" client="$2" root="$3" description="$4"
-  (cd "$root" && P4CLIENT="$client" p4u "$user" reconcile -a //"$client"/... >/dev/null)
-  (cd "$root" && P4CLIENT="$client" p4u "$user" submit -d "$description") >&2 ||
-    die "submit by $user failed (the check-submit trigger prints why above)"
-}
+temp_workspaces_begin   # lib.sh: workspaces are deleted on exit
 
 # 1. Code, as dev1 ------------------------------------------------------------------------------
 p4_login dev1 "$(secret_for_user dev1)"

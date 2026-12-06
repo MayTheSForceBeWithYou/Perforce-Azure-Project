@@ -9,7 +9,7 @@ BeforeDiscovery {
     # Git for Windows' bash, or any bash on PATH.
     $bash = @('C:\Program Files\Git\bin\bash.exe', (Get-Command bash -ErrorAction SilentlyContinue).Source) |
         Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
-    $script:shellScripts = @(@(Get-ChildItem (Join-Path $script:root 'config') -Recurse -Filter *.sh) + @(Get-ChildItem (Join-Path $script:root 'tests') -Recurse -Filter *.sh) |
+    $script:shellScripts = @(@(Get-ChildItem (Join-Path $script:root 'config') -Recurse -Filter *.sh) + @(Get-ChildItem (Join-Path $script:root 'tests') -Recurse -Filter *.sh) + @(Get-ChildItem (Join-Path $script:root 'phases') -Recurse -Filter *.sh) |
             ForEach-Object { @{ Name = [System.IO.Path]::GetRelativePath($script:root, $_.FullName) -replace '\\', '/'; Path = $_.FullName; Bash = $bash } })
 }
 
