@@ -59,7 +59,8 @@ fi
 P4D_BIN="$(command -v p4d || true)"
 [[ -z "$P4D_BIN" && -x /opt/perforce/sbin/p4d ]] && P4D_BIN=/opt/perforce/sbin/p4d
 [[ -x "$P4D_BIN" ]] || die "p4d not found after installing p4-server (dpkg -L p4-server | grep bin/)"
-log "p4d: $("$P4D_BIN" -V | grep '^Rev\.' || true)"
+# env -u P4ROOT: with P4ROOT set but not created yet, -V prints a misleading root error.
+log "p4d: $(env -u P4ROOT "$P4D_BIN" -V | grep '^Rev\.' || true)"
 
 # 4. Account and directories -----------------------------------------------------------------
 id perforce >/dev/null 2>&1 || useradd --system --home-dir /p4 --shell /usr/sbin/nologin perforce

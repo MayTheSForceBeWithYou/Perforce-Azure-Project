@@ -1,0 +1,98 @@
+// Lantern Keeper build pipeline. Stored in Perforce with the game (//game/main/Jenkinsfile),
+// so a pipeline change is a submitted changelist like any other. The job that runs it is
+// defined in config/jenkins/jobs/lantern-keeper.groovy.
+//
+// Sync one exact changelist -> build and test (tools/build.py) -> package -> publish the
+// package and build-info.json to Blob storage with the agent's managed identity.
+pipeline {
+    agent { label "${params.AGENT_LABEL ?: 'linux'}" }
+    options {
+        timestamps()
+        disableConcurrentBuilds()
+        skipDefaultCheckout()          // we sync explicitly, pinned to one changelist
+        timeout(time: 30, unit: 'MINUTES')
+    }
+    environment {
+        PYTHONDONTWRITEBYTECODE = '1'   // no __pycache__ in the Perforce workspace
+    }
+    parameters {
+        string(name: 'CHANGELIST', defaultValue: '', description: 'Changelist to build. Empty = the latest submitted change.')
+        string(name: 'AGENT_LABEL', defaultValue: 'linux', description: 'Where to build: linux, or windows if the Windows agent exists.')
+    }
+    stages {
+        stage('Sync') {
+            steps {
+                script {
+                    def pin = (params.CHANGELIST ?: '').trim()
+                    if (pin && !(pin ==~ /\d+/)) {
+                        error "CHANGELIST must be a changelist number, not '${pin}'"
+                    }
+                    // One workspace per agent and job (agents have 1 executor): the free tier
+                    // allows 20 workspaces in total. LineEnd UNIX makes the files identical on
+                    // Linux and Windows agents, so the package is byte-for-byte reproducible.
+                    def synced = checkout perforce(
+                        credential: 'p4-svc-jenkins',
+                        workspace: manualSpec(
+                            name: 'jenkins-${NODE_NAME}-${JOB_NAME}',
+                            charset: 'none',          // the server isn't in Unicode mode
+                            pinHost: false,
+                            cleanup: false,
+                            spec: clientSpec(
+                                streamName: env.P4_STREAM,
+                                line: 'UNIX',
+                                allwrite: false, clobber: true, compress: false, locked: false,
+                                modtime: false, rmdir: true, backup: true, type: 'WRITABLE',
+                                view: '', changeView: '', limitView: '', serverID: '', streamAtChange: '')),
+                        // Without this, polling (which the P4 trigger uses) reuses the last
+                        // build's pin: after one pinned build it searches "@4,4", finds
+                        // nothing new, and submits stop starting builds. Seen in the
+                        // end-to-end test.
+                        filter: [[$class: 'FilterLatestWithPinImpl', latestWithPin: true]],
+                        populate: autoClean(
+                            delete: true, modtime: false, quiet: true, replace: true, tidy: false,
+                            parallel: [enable: false, minbytes: '1024', minfiles: '1', threads: '4'],
+                            pin: pin))
+                    env.BUILD_CHANGELIST = (synced?.P4_CHANGELIST ?: pin) as String
+                    if (!env.BUILD_CHANGELIST) {
+                        error 'Could not tell which changelist was synced.'
+                    }
+                    currentBuild.displayName = "#${env.BUILD_NUMBER} cl${env.BUILD_CHANGELIST}"
+                }
+            }
+        }
+        stage('Build and test') {
+            steps {
+                script {
+                    if (isUnix()) {
+                        sh 'python3 tools/build.py --changelist "$BUILD_CHANGELIST" --build-number "$BUILD_NUMBER" --stream "$P4_STREAM" --agent "$NODE_NAME" --out out'
+                    } else {
+                        bat 'python tools\\build.py --changelist "%BUILD_CHANGELIST%" --build-number "%BUILD_NUMBER%" --stream "%P4_STREAM%" --agent "%NODE_NAME%" --out out'
+                    }
+                }
+            }
+        }
+    }
+    post {
+        always {
+            archiveArtifacts artifacts: 'out/*', allowEmptyArchive: true, fingerprint: true
+            script {
+                // Publish even when the build failed: build-info.json then says where and why.
+                if (env.STORAGE_ACCOUNT?.trim() && fileExists('out/build-info.json')) {
+                    if (isUnix()) {
+                        sh 'python3 tools/publish.py --out out'
+                    } else {
+                        bat 'python tools\\publish.py --out out'
+                    }
+                } else {
+                    echo 'Not publishing: STORAGE_ACCOUNT is not set or there is no out/build-info.json.'
+                }
+            }
+        }
+        success {
+            echo "SUCCESS: changelist ${env.BUILD_CHANGELIST}, build ${env.BUILD_NUMBER}. Package and build-info.json are archived."
+        }
+        failure {
+            echo "FAILED: changelist ${env.BUILD_CHANGELIST ?: 'unknown'}, build ${env.BUILD_NUMBER}. out/build-info.json names the failed step."
+        }
+    }
+}

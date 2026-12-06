@@ -5,7 +5,7 @@ The game project the lab stores in Perforce and builds with Jenkins. Python stan
 | Path | What |
 |---|---|
 | [`src/lantern/`](src/lantern/) | Game rules ([`game.py`](src/lantern/game.py)), the binary level format ([`level.py`](src/lantern/level.py)), a solver the tests use, a command line |
-| [`config/`](config/) | Game settings and the English text (`loc/en.json`, stored in Perforce as `utf8`) |
+| [`config/`](config/) | Game settings and the English text (`loc/en.json`, UTF-8 without a byte-order mark) |
 | [`docs/design.md`](docs/design.md) | Rules, and which Perforce file type each folder uses |
 | [`tests/`](tests/) | `unittest` tests: rules, level format, assets, packaging |
 | [`tools/gen_assets.py`](tools/gen_assets.py) | Generates the art, audio and 1–5 MB levels, byte-identical on every machine ([manifest](tools/asset-manifest.json)) |

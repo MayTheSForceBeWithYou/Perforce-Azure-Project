@@ -7,7 +7,7 @@ A one-screen grid puzzle. The keeper starts on **S**, lights every lantern (**L*
 | Folder | Owner | Perforce file type | Why |
 |---|---|---|---|
 | `src/` | programmers | `text` | merges line by line |
-| `config/` | programmers | `text`; `config/loc/*.json` is `utf8` | translations contain non-ASCII text |
+| `config/` | programmers | `text` (the translations in `config/loc/` too) | UTF-8 JSON is stored byte for byte; the `utf8` type would add a byte-order mark on sync, which JSON forbids |
 | `assets/art`, `assets/audio`, `assets/levels` | artists, designers | `binary+l` | can't be merged, so only one person may edit at a time |
 | `tools/` | build engineers | `text` | `gen_assets.py` regenerates the assets; `build.py` builds |
 

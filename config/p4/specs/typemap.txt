@@ -1,7 +1,9 @@
 # File types chosen by path when files are added. +l = exclusive open: binaries can't be
 # merged, so only one person may have one open at a time. +S16 keeps only the newest 16
-# revisions of large generated files. utf8 = text that contains Unicode (the server itself
-# is not in Unicode mode).
+# revisions of large generated files. The server isn't in Unicode mode, so plain "text" stores
+# UTF-8 bytes unchanged. Not "utf8" for JSON: that type writes a byte-order mark on sync by
+# default (filesys.utf8bom=1), which JSON forbids and Python's json module rejects. The
+# end-to-end test (tests/integration) found that.
 TypeMap:
 	binary+l //....png
 	binary+l //....jpg
@@ -14,5 +16,5 @@ TypeMap:
 	binary+l //....level
 	binary+l //....bin
 	binary+lS16 //game/.../generated/...
-	utf8 //game/.../loc/....json
+	text //game/.../loc/....json
 	text+x //....sh

@@ -11,9 +11,9 @@
       Core      (skipped between sessions) VMs running, every lab secret present in
                 Key Vault, SSH reachable, cloud-init finished on each VM
       P4        port 1666 answers, p4d and the backup timer are running, free-tier usage
+      Jenkins   answers on 8080 (checked on the VM), every agent online, trigger token present
       Exposure  scripts/Test-Exposure.ps1
 
-    The Jenkins phase adds its own checks here.
 
     SSH checks use your lab key and accept each VM's host key the first time
     (StrictHostKeyChecking=accept-new). A changed host key later still fails, which is what
@@ -99,6 +99,8 @@ if ((Invoke-Az group exists --name $names.CoreResourceGroup) -ne 'true') {
         $missing = @($want | Where-Object { $_ -notin $have })
         if ($missing) { Add-Result FAIL 'Key Vault secrets' "missing: $($missing -join ', ')" 'scripts/New-LabSecrets.ps1' }
         else { Add-Result PASS 'Key Vault secrets' "$($want.Count) present" }
+        if ('jenkins-p4-trigger-token' -in $have) { Add-Result PASS 'P4 trigger token' 'in Key Vault' }
+        else { Add-Result WARN 'P4 trigger token' "not created yet: submits won't start builds" 'scripts/Invoke-Configure.ps1 -Role jenkins' }
     } catch {
         Add-Result FAIL 'Key Vault secrets' "can't list $($names.KeyVault): $_" 'Check your IP (Update-AccessIp.ps1) and your Key Vault Secrets Officer role'
     }
@@ -129,6 +131,18 @@ if ((Invoke-Az group exists --name $names.CoreResourceGroup) -ne 'true') {
             if ($r.Output -match 'status: done') { Add-Result PASS "cloud-init $($t.Vm.name)" 'done' }
             elseif ($r.Output -match 'status: running') { Add-Result WARN "cloud-init $($t.Vm.name)" 'still running' 'Wait a few minutes and run this again' }
             else { Add-Result FAIL "cloud-init $($t.Vm.name)" ($r.Output -split "`n" | Select-Object -Last 1) "ssh in and read /var/log/cloud-init-output.log" }
+        }
+
+        # Jenkins (configured by Invoke-Configure.ps1)
+        if ($jenkins) {
+            $jh = Invoke-LabSsh -User $AdminUsername -KeyPath $SshKeyPath -Target $jenkins.publicIp -Command 'test -x /opt/p4lab/config/jenkins/check-health.sh || exit 3; sudo /opt/p4lab/config/jenkins/check-health.sh'
+            if ($jh.Exit -eq 3) { Add-Result WARN 'Jenkins' 'not configured yet' 'scripts/Invoke-Configure.ps1 -Role agents, jenkins' }
+            else {
+                foreach ($line in $jh.Output -split "`n" | Where-Object { $_ -match '^(PASS|FAIL) ' }) {
+                    $status, $what = $line -split ' ', 2
+                    Add-Result $status 'Jenkins' $what $(if ($status -eq 'FAIL') { 'scripts/Invoke-Configure.ps1 -Role agents, jenkins' } else { '' })
+                }
+            }
         }
 
         # P4 Server (configured by Invoke-Configure.ps1)

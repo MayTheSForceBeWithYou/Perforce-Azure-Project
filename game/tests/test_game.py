@@ -59,5 +59,16 @@ class LevelFormat(unittest.TestCase):
             make_level("#####", "#S.S#", "#####")
 
 
+class GameText(unittest.TestCase):
+    def test_localized_text_loads_and_has_no_byte_order_mark(self):
+        # JSON forbids a BOM and json.load rejects one. Perforce's utf8 file type would add
+        # one on sync, which is why the typemap stores config/loc/ as plain text.
+        from lantern import main
+        from helpers import GAME
+        raw = (GAME / "config" / "loc" / "en.json").read_bytes()
+        self.assertFalse(raw.startswith(b"\xef\xbb\xbf"), "en.json starts with a byte-order mark")
+        self.assertIn("{score}", main.load_text(GAME)["score"])
+
+
 if __name__ == "__main__":
     unittest.main()

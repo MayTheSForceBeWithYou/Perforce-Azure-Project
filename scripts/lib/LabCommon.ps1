@@ -321,19 +321,19 @@ function Get-LabSecretCatalog {
         Two lab credentials are deliberately not here:
           - the Windows agent's local administrator password, which Terraform generates
             (Windows VMs require one at creation; see terraform/core/vms.tf)
-          - the Jenkins API token the P4 trigger uses, which only Jenkins can create; the
-            Jenkins phase stores it with Set-LabKeyVaultSecret
+          - jenkins-p4-trigger-token, the API token the P4 trigger uses: only Jenkins can
+            create it, so Invoke-Configure.ps1 stores it (config/jenkins/new-trigger-token.sh)
     #>
     [CmdletBinding()]
     param()
     @(
         [pscustomobject]@{ Name = 'p4-admin-password'; Kind = 'Password'; UsedBy = 'P4 super user p4admin (you)'; ApplyWith = 'P4 server, by hand: p4 -u p4admin passwd (old password, then the new one twice)' }
-        [pscustomobject]@{ Name = 'p4-svc-jenkins-password'; Kind = 'Password'; UsedBy = 'P4 user svc-jenkins (Jenkins syncs with it)'; ApplyWith = 'P4 VM: sudo /opt/p4lab/config/p4/admin/rotate-p4-password.sh svc-jenkins; Jenkins reads the new value from Key Vault' }
+        [pscustomobject]@{ Name = 'p4-svc-jenkins-password'; Kind = 'Password'; UsedBy = 'P4 user svc-jenkins (Jenkins syncs with it)'; ApplyWith = 'P4 VM: sudo /opt/p4lab/config/p4/admin/rotate-p4-password.sh svc-jenkins; then Jenkins VM: sudo systemctl restart jenkins (it reads secrets at start)' }
         [pscustomobject]@{ Name = 'p4-op-backup-password'; Kind = 'Password'; UsedBy = 'P4 operator user op-backup (checkpoints, journal rotation)'; ApplyWith = 'P4 VM: sudo /opt/p4lab/config/p4/admin/rotate-p4-password.sh op-backup' }
         [pscustomobject]@{ Name = 'p4-dev1-password'; Kind = 'Password'; UsedBy = 'P4 user dev1 (sample programmer)'; ApplyWith = 'P4 VM: sudo /opt/p4lab/config/p4/admin/rotate-p4-password.sh dev1' }
         [pscustomobject]@{ Name = 'p4-artist1-password'; Kind = 'Password'; UsedBy = 'P4 user artist1 (sample artist)'; ApplyWith = 'P4 VM: sudo /opt/p4lab/config/p4/admin/rotate-p4-password.sh artist1' }
-        [pscustomobject]@{ Name = 'jenkins-admin-password'; Kind = 'Password'; UsedBy = 'Jenkins admin user (configuration as code reads it from Key Vault)'; ApplyWith = 'Jenkins: reload configuration as code (phase 9)' }
-        [pscustomobject]@{ Name = 'jenkins-agent-ssh-key'; Kind = 'SshKey'; UsedBy = 'Jenkins controller -> Linux agent SSH launcher (public half: jenkins-agent-ssh-pubkey)'; ApplyWith = 'Agent: re-run the agent setup so authorized_keys gets the new public key (phase 9)' }
+        [pscustomobject]@{ Name = 'jenkins-admin-password'; Kind = 'Password'; UsedBy = 'Jenkins admin user (configuration as code reads it from Key Vault)'; ApplyWith = 'Jenkins VM: sudo systemctl restart jenkins (fetch-secrets.sh reads the new value at start)' }
+        [pscustomobject]@{ Name = 'jenkins-agent-ssh-key'; Kind = 'SshKey'; UsedBy = 'Jenkins controller -> Linux agent SSH launcher (public half: jenkins-agent-ssh-pubkey)'; ApplyWith = 'scripts/Invoke-Configure.ps1 -Role agents, jenkins (new public key on the agents, controller restarted)' }
     )
 }
 
@@ -407,6 +407,33 @@ function Set-LabKeyVaultSecret {
         -Authentication Bearer -Token $token -ContentType 'application/json' -Body $body
     $body = $null
     [pscustomobject]@{ Name = $Name; Version = ($response.id -split '/')[-1] }
+}
+
+function Get-LabKeyVaultSecretValue {
+    <#
+    .SYNOPSIS
+        Reads a secret's current value from Key Vault's REST API, as a SecureString.
+    .DESCRIPTION
+        For values the scripts must pass on (the agent's PUBLIC key, which isn't secret, or a
+        token checked for existence). Like Set-LabKeyVaultSecret, the value never appears on a
+        command line or the console. Returns $null if the secret doesn't exist.
+    #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingConvertToSecureStringWithPlainText', '', Justification = 'Wraps values returned by Key Vault so callers get a SecureString.')]
+    [CmdletBinding()]
+    [OutputType([securestring])]
+    param(
+        [Parameter(Mandatory)][string] $VaultName,
+        [Parameter(Mandatory)][ValidatePattern('^[0-9a-zA-Z-]{1,127}$')][string] $Name
+    )
+    $vaultUri = Invoke-Az keyvault show --name $VaultName --query properties.vaultUri --output tsv
+    $token = ConvertTo-SecureString -AsPlainText -Force (Invoke-Az account get-access-token --resource https://vault.azure.net --query accessToken --output tsv)
+    try {
+        $response = Invoke-RestMethod -Method Get -Uri "$($vaultUri.TrimEnd('/'))/secrets/$($Name)?api-version=7.4" -Authentication Bearer -Token $token
+    } catch {
+        if ($_.Exception.Response -and [int]$_.Exception.Response.StatusCode -eq 404) { return $null }
+        throw
+    }
+    ConvertTo-SecureString -AsPlainText -Force $response.value
 }
 
 function New-LabSecretValue {

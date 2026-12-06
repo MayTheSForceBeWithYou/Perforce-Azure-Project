@@ -1,0 +1,108 @@
+# Jenkins controller configuration as code (JCasC). Applied at every start and on
+# "Reload existing configuration"; changes made in the UI are overwritten, so change this file.
+# ${NAME} values come from /etc/p4lab/jenkins.env (settings) or from the files fetch-secrets.sh
+# writes into $SECRETS (secrets). Nothing in this file is secret.
+
+jenkins:
+  systemMessage: >-
+    P4 lab build controller. Configured as code from config/jenkins/casc/jenkins.yaml:
+    changes made here in the UI are lost at the next restart.
+  # SECURITY: no builds on the controller. Builds run on agents, so a build can't read
+  # Jenkins' own files (credentials, configuration).
+  numExecutors: 0
+  mode: EXCLUSIVE
+  securityRealm:
+    local:
+      allowsSignup: false
+      users:
+        - id: admin
+          name: Lab administrator
+          password: "${jenkins-admin-password}"
+        # Used only by the P4 change-commit trigger to start builds, with an API token that
+        # new-trigger-token.sh creates and Key Vault keeps. Nobody logs in as it: its password
+        # is random and replaced at every start (fetch-secrets.sh).
+        - id: p4-trigger
+          name: P4 change trigger
+          password: "${p4-trigger-unusable-password}"
+  authorizationStrategy:
+    globalMatrix:
+      entries:
+        - user:
+            name: admin
+            permissions:
+              - Overall/Administer
+        - user:
+            name: p4-trigger
+            permissions:
+              - Overall/Read
+              - Job/Read
+              - Job/Build
+  # SECURITY: agents connect only over SSH (outbound from the controller); no inbound agent port.
+  slaveAgentPort: -1
+  nodes:
+    - permanent:
+        name: agent-linux-01
+        nodeDescription: Linux build agent (vm-agent-lx-01)
+        labelString: linux
+        mode: EXCLUSIVE
+        numExecutors: 1   # one workspace per job on this agent: the free tier allows 20 in total
+        remoteFS: /home/jenkins/agent
+        launcher:
+          ssh:
+            host: "${LINUX_AGENT_HOST}"
+            port: "${LINUX_AGENT_PORT:-22}"
+            credentialsId: jenkins-agent-ssh
+            # The agent's host key must be in ~jenkins/.ssh/known_hosts first:
+            # install-jenkins.sh adds it with ssh-keyscan, inside the VNet.
+            sshHostKeyVerificationStrategy: knownHostsFileKeyVerificationStrategy
+            launchTimeoutSeconds: 120
+            maxNumRetries: 5
+            retryWaitTime: 15
+        retentionStrategy: always
+  globalNodeProperties:
+    - envVars:
+        env:
+          - key: P4_STREAM
+            value: "${P4_STREAM}"
+          - key: STORAGE_ACCOUNT
+            value: "${STORAGE_ACCOUNT:-}"
+
+credentials:
+  system:
+    domainCredentials:
+      - credentials:
+          # Perforce: svc-jenkins, a standard user with read access to //game/... only.
+          - p4PasswordImpl:
+              scope: GLOBAL
+              id: p4-svc-jenkins
+              description: P4 svc-jenkins (password from Key Vault p4-svc-jenkins-password)
+              p4port: "${P4_HOSTPORT}"
+              ssl:
+                trust: "${P4_TRUST_FINGERPRINT}"
+              username: svc-jenkins
+              password: "${p4-svc-jenkins-password}"
+              allhosts: true
+          # SSH key the controller uses to start the agents (public half on each agent).
+          - basicSSHUserPrivateKey:
+              scope: SYSTEM
+              id: jenkins-agent-ssh
+              description: Agent SSH key (from Key Vault jenkins-agent-ssh-key)
+              username: jenkins
+              privateKeySource:
+                directEntry:
+                  privateKey: "${jenkins-agent-ssh-key}"
+
+security:
+  # Job DSL scripts here come from this repository, reviewed like any code, so script
+  # security approval isn't needed for them. Pipelines still run in the Groovy sandbox.
+  globalJobDslSecurityConfiguration:
+    useScriptSecurity: false
+
+unclassified:
+  location:
+    url: "${JENKINS_URL}"
+  timestamper:
+    allPipelines: true
+
+jobs:
+  - file: "${JENKINS_HOME}/casc/jobs/lantern-keeper.groovy"
