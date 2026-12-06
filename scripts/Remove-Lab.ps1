@@ -122,12 +122,19 @@ if (-not $VerifyOnly) {
             $what = if ($rg -eq $names.PersistResourceGroup) { 'Delete the group, its delete locks, the Key Vault and ALL P4 BACKUPS AND ARTIFACTS in it' } else { 'Delete the group and everything in it' }
             if (-not $PSCmdlet.ShouldProcess($rg, $what)) { continue }
             Write-Step "Delete resource group $rg"
-            foreach ($lockId in @(Invoke-Az lock list --resource-group $rg --query '[].id' --output json -Json)) {
-                Invoke-Az lock delete --ids $lockId | Out-Null
-                Write-Information "Removed lock $lockId" -InformationAction Continue
+            # One group that can't be deleted yet (phase 13's Recovery Services vault keeps
+            # soft-deleted backups for 14 days) mustn't stop the others, the vault purge or
+            # the state: carry on, and the check at the end reports what's left.
+            try {
+                foreach ($lockId in @(Invoke-Az lock list --resource-group $rg --query '[].id' --output json -Json)) {
+                    Invoke-Az lock delete --ids $lockId | Out-Null
+                    Write-Information "Removed lock $lockId" -InformationAction Continue
+                }
+                Invoke-Az group delete --name $rg --yes | Out-Null
+                Write-Information "Deleted $rg" -InformationAction Continue
+            } catch {
+                Write-Warning "Couldn't delete ${rg}: $_`nCarrying on; the check at the end lists it."
             }
-            Invoke-Az group delete --name $rg --yes | Out-Null
-            Write-Information "Deleted $rg" -InformationAction Continue
         }
 
         # 3. Soft-deleted vaults keep their names reserved and can be recovered by anyone with

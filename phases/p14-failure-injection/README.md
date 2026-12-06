@@ -1,6 +1,6 @@
 # Phase 14 exercises: break it, diagnose it, repair it
 
-Eight faults, each in its own folder with a `README.md`, an `inject.ps1` that causes it and a `repair.ps1` that puts it right. Work through them in the rhythm the whole course uses: **predict, break, diagnose, repair, explain**. Read the symptoms, collect the evidence, and form a theory *before* you open the root cause.
+Start with [the phase 14 lesson](LESSON.md): it teaches the troubleshooting method and the order to work in. Eight faults, each in its own folder with a `README.md`, an `inject.ps1` that causes it and a `repair.ps1` that puts it right. Work through them in the rhythm the whole course uses: **predict, break, diagnose, repair, explain**. Read the symptoms, collect the evidence, and form a theory *before* you open the root cause.
 
 | # | Fault | What breaks | You practice |
 |---|---|---|---|

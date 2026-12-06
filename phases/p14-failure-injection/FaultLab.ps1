@@ -41,7 +41,9 @@ function Invoke-FaultAction {
         [Parameter(Mandatory)] $Lab,
         [Parameter(Mandatory)][ValidateSet('p4', 'jenkins', 'agent')][string] $Role,
         [Parameter(Mandatory)][string] $Action,
-        [string] $Argument = ''
+        [string] $Argument = '',
+        # Return the output instead of showing it (for scripts that read the result).
+        [switch] $PassThru
     )
     $vm = $Lab.Vms[$Lab.Names.Vm[$Role]]
     if (-not $vm -or $vm.power -ne 'VM running') { throw "$($Lab.Names.Vm[$Role]) isn't running." }
@@ -55,7 +57,7 @@ function Invoke-FaultAction {
     Copy-LabDirectory @ssh @hop -Target $target -LocalPath (Join-Path $PSScriptRoot 'faults.sh') -RemotePath '/tmp/p4lab-faults.sh'
     $quoted = if ($Argument) { " '$($Argument -replace "'", '')'" } else { '' }
     $r = Invoke-LabSsh @ssh @hop -Target $target -Command "sudo bash /tmp/p4lab-faults.sh $Action$quoted"
-    $r.Output | Out-Host
+    if ($PassThru) { $r.Output } else { $r.Output | Out-Host }
     if ($r.Exit -ne 0) { throw "faults.sh $Action failed on $($vm.name) (output above)." }
 }
 
