@@ -5,6 +5,7 @@
 #
 #   sudo tests/integration/run-local-pipeline.sh          # run, check, clean up
 #   sudo tests/integration/run-local-pipeline.sh --keep   # leave everything running to explore
+#   sudo tests/integration/run-local-pipeline.sh --p4-exercises   # P4 only: the phase 6-8 exercises
 #
 # What it does
 #   1. P4 Server 2026.2 binaries from ftp.perforce.com, checked against SHA256SUMS AND the GPG
@@ -25,7 +26,10 @@
 # python3, curl, jq, gpg.
 set -Eeuo pipefail
 
-KEEP=false; [[ "${1:-}" == --keep ]] && KEEP=true
+KEEP=false; P4_EXERCISES=false
+for arg in "$@"; do
+  case "$arg" in --keep) KEEP=true ;; --p4-exercises) P4_EXERCISES=true ;; esac
+done
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 CACHE="${CACHE:-/var/cache/p4lab-test}"
 WORK="$(mktemp -d /tmp/p4lab-e2e.XXXXXX)"
@@ -140,6 +144,14 @@ echo x > "$CASE_ROOT/Assets/x.txt"
   ok "check-submit rejects //game/main/Assets/ next to existing assets/" || { cat "$WORK/case.log"; fail "case trigger"; }
 (cd "$CASE_ROOT" && DEV revert -k //... >/dev/null 2>&1; DEV change -d "$(DEV changes -s pending -m1 -c e2e-dev1 | awk '{print $2}')" >/dev/null 2>&1 || true)
 rm -rf "$CASE_ROOT/Assets"
+
+# --p4-exercises: the phase 6-8 Perforce exercises instead of the Jenkins part.
+if $P4_EXERCISES; then
+  # shellcheck source=p4-exercises.sh
+  . "$(dirname "$0")/p4-exercises.sh"
+  log "All $PASS checks passed."
+  exit 0
+fi
 
 # ---- 3. SSH agent on 127.0.0.1:2222 ------------------------------------------------------------
 command -v sshd >/dev/null || { DEBIAN_FRONTEND=noninteractive apt-get install -y -qq openssh-server >/dev/null 2>&1 || fail "can't install openssh-server"; }

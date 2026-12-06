@@ -147,8 +147,9 @@ if ((Invoke-Az group exists --name $names.CoreResourceGroup) -ne 'true') {
 
         # P4 Server (configured by Invoke-Configure.ps1)
         if ($p4) {
-            $svc = Invoke-LabSsh -User $AdminUsername -KeyPath $SshKeyPath -Target $p4.publicIp -Command 'systemctl is-active p4d p4-backup.timer'
-            if ($svc.Exit -eq 0) { Add-Result PASS 'P4 service' 'p4d and the backup timer are active' }
+            $svc = Invoke-LabSsh -User $AdminUsername -KeyPath $SshKeyPath -Target $p4.publicIp -Command 'test -f /etc/systemd/system/p4d.service || exit 3; systemctl is-active p4d p4-backup.timer'
+            if ($svc.Exit -eq 3) { Add-Result WARN 'P4 service' 'not installed yet' 'scripts/Invoke-Configure.ps1 -Role p4' }
+            elseif ($svc.Exit -eq 0) { Add-Result PASS 'P4 service' 'p4d and the backup timer are active' }
             elseif ($svc.Output -match 'inactive|unknown|failed') { Add-Result FAIL 'P4 service' ($svc.Output -replace "`n", ', ') 'scripts/Invoke-Configure.ps1   (or: ssh in, journalctl -u p4d -n 50)' }
             else { Add-Result FAIL 'P4 service' $svc.Output 'Check SSH access first' }
 

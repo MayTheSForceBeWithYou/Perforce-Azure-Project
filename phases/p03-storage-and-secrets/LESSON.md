@@ -1,6 +1,6 @@
 # Phase 3 · Storage, and how secrets will flow
 
-[Course map](../../README.md#course-map) · Previous: [Phase 2](../p02-identity-and-governance/LESSON.md) · Next: Phase 4, network and secure access (lesson coming in the next part of the course)
+[Course map](../../README.md#course-map) · Previous: [Phase 2](../p02-identity-and-governance/LESSON.md) · Next: [Phase 4, network and secure access →](../p04-network-and-access/LESSON.md)
 
 **You already know** object storage in general. **After this phase** you can explain every setting on the lab's storage account, you've used soft delete to undo a delete, and you know how a password gets from your workstation to a VM without ever touching Git, Terraform or a disk.
 
