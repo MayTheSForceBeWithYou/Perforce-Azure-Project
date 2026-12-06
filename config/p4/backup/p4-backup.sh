@@ -20,7 +20,14 @@ ensure_login "$P4_BACKUP_USER"
 log "Checkpoint as $P4_BACKUP_USER"
 p4u "$P4_BACKUP_USER" admin checkpoint >&2 || die "p4 admin checkpoint failed"
 
-ckp="$(ls -1t "$P4_CHECKPOINT_DIR"/*.ckp.* 2>/dev/null | grep -v '\.md5$' | head -n1 || true)"
+# Files in the checkpoint folder matching a pattern, newest first (one path per line).
+newest_first() {
+  find "$P4_CHECKPOINT_DIR" -maxdepth 1 -type f -name "$1" ! -name '*.md5' -printf '%T@ %p
+' |
+    sort -rn | cut -d' ' -f2-
+}
+
+ckp="$(newest_first '*.ckp.*' | head -n1 || true)"   # || true: head closing early mustn't trip pipefail
 [[ -n "$ckp" ]] || die "no checkpoint found in $P4_CHECKPOINT_DIR after 'p4 admin checkpoint' (ls -l $P4_CHECKPOINT_DIR)"
 
 stamp="$(date -u +%Y%m%dT%H%M%SZ)"
@@ -45,7 +52,7 @@ remote="$(curl -sfI -H "Authorization: Bearer $token" -H "x-ms-version: 2023-11-
 [[ "$remote" == "$size" ]] || die "uploaded blob is $remote bytes, local archive is $size"
 
 # Keep the 3 newest checkpoints and rotated journals locally; the blob copy is the backup.
-{ ls -1t "$P4_CHECKPOINT_DIR"/*.ckp.* 2>/dev/null | grep -v '\.md5$' | tail -n +4 | xargs -r rm -f; } || true
-{ ls -1t "$P4_CHECKPOINT_DIR"/*.jnl.* 2>/dev/null | tail -n +4 | xargs -r rm -f; } || true
+newest_first '*.ckp.*' | tail -n +4 | while read -r f; do rm -f "$f" "$f.md5"; done
+newest_first '*.jnl.*' | tail -n +4 | while read -r f; do rm -f "$f"; done
 log "Backed up to $url"
 echo "$name"

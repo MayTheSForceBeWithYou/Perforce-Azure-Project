@@ -14,7 +14,10 @@ require_root() { [[ $EUID -eq 0 ]] || die "run as root (sudo $0)"; }
 
 load_env() {
   [[ -r "$ENV_FILE" ]] || die "$ENV_FILE not found. Run install-p4d.sh first (Invoke-Configure.ps1 copies it)."
-  set -a; . "$ENV_FILE"; set +a
+  set -a
+  # shellcheck source=p4lab.env
+  . "$ENV_FILE"
+  set +a
 }
 
 require_vars() {
@@ -64,8 +67,8 @@ p4_login() {
 
 # Wait until p4d answers on its port.
 wait_for_p4d() {
-  local i
-  for i in $(seq 1 30); do
+  local _
+  for _ in $(seq 1 30); do
     # Accept our own server's TLS fingerprint (localhost). Fails quietly until p4d is up.
     p4u "${P4_SUPER_USER:-p4admin}" trust -y -f >/dev/null 2>&1 || true
     if p4u "${P4_SUPER_USER:-p4admin}" -ztag info >/dev/null 2>&1; then
