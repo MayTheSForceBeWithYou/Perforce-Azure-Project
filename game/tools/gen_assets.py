@@ -182,7 +182,7 @@ def main(argv=None):
         print(f"{len(manifest)} assets match the manifest.")
         return 0
     if args.write_manifest:
-        MANIFEST.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+        MANIFEST.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8", newline="\n")
         print(f"Wrote {MANIFEST}")
         return 0
     for path, data in assets.items():
