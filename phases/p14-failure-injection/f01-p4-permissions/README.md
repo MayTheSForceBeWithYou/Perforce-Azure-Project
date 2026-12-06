@@ -29,7 +29,7 @@ Finished: FAILURE
 ## Where to look, in order
 
 1. **The Jenkins console** (above): which stage failed, and what the plugin says.
-2. **Log in as the account yourself.** Get the password from Key Vault (`az keyvault secret show --vault-name <<YOU SUPPLY: your vault name>> --name p4-svc-jenkins-password --query value -o tsv`) and run `p4 -u svc-jenkins login`. You'll get `Perforce password (P4PASSWD) invalid or unset.` even though the password is right.
+2. **Log in as the account yourself.** Pipe the password from Key Vault straight into `p4 login`, so it's never shown: `az keyvault secret show --vault-name <<YOU SUPPLY: your vault name>> --name p4-svc-jenkins-password --query value -o tsv | p4 -u svc-jenkins login`. You'll get `Perforce password (P4PASSWD) invalid or unset.` even though the password is right.
 3. **The server's view, as a super user**: what may `svc-jenkins` do?
 4. **The P4 server log** (`/p4/logs/log` on the P4 VM): what did the server record for `svc-jenkins`?
 

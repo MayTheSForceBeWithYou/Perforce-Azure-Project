@@ -4,7 +4,7 @@
 
 2. **Why is the VNet persistent?** The storage account's firewall has virtual network rules that name the lab subnets. Storage IP rules don't apply to traffic from the same region, so the VMs can only be admitted through a service endpoint and a VNet rule. If the subnets were deleted with core, those rules would point at nothing between sessions. VNets, subnets, NSGs and ASGs are free, so keeping them costs nothing.
 
-3. **Budget at 100% at 14:00.** Cost data reaches Cost Management 8–24 hours late, and budgets are evaluated about once a day, so the email can arrive the next day. Nothing happens to the VMs: budgets notify (and can call an action group); they never stop resources.
+3. **Budget at 100% at 14:00.** Cost data reaches Cost Management 8–24 hours late (up to 72 on a pay-as-you-go subscription), and budgets are evaluated about once a day, so the email can arrive the next day. Nothing happens to the VMs: budgets notify (and can call an action group); they never stop resources.
 
 4. **Workspaces and build systems.** A person uses one or two workspaces. The Jenkins p4 plugin creates one per job, per agent (and per executor), plus one on the controller for polling. Two jobs on two agents already use several of the 20. Going over limits the whole server to 1,000 files, which breaks everyone, not just the builds.
 
