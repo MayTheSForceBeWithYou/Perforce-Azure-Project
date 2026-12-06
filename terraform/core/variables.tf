@@ -27,15 +27,6 @@ variable "alert_email" {
   }
 }
 
-variable "workstation_ip" {
-  description = "Your public IPv4 address, allowed through the Key Vault firewall. Set it in local.auto.tfvars."
-  type        = string
-  validation {
-    condition     = can(regex("^([0-9]{1,3}[.]){3}[0-9]{1,3}$", var.workstation_ip)) && can(cidrhost("${var.workstation_ip}/32", 0))
-    error_message = "workstation_ip must be a single IPv4 address such as 203.0.113.10 (no /32)."
-  }
-}
-
 variable "ssh_public_key" {
   description = "Text of your lab SSH public key (~/.ssh/p4lab_ed25519.pub). scripts/Deploy-Lab.ps1 reads the file for you."
   type        = string

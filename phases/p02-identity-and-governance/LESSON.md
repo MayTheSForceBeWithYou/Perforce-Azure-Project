@@ -6,7 +6,7 @@
 
 ## 1. Goal
 
-Deploy the **persist** stack with Terraform, the first real `plan` → review → `apply`, and use its governance: tags, two kinds of policy, a delete lock, a budget, and role assignments at different scopes.
+Deploy the **persist** stack with Terraform, the first real `plan` → review → `apply`, and use its governance: tags, two kinds of policy, a delete lock, a budget, and role assignments at different scopes. The stack also creates the lab's Key Vault, and the deploy fills it with generated secrets; phase 3 explains both.
 
 ## 2. AZ-104 objectives practiced
 
@@ -17,7 +17,7 @@ Deploy the **persist** stack with Terraform, the first real `plan` → review �
 | Identities and governance | Implement and manage Azure Policy | **Deny** (allowed locations) and **Modify** (inherit a tag) |
 | Identities and governance | Configure resource locks | `CanNotDelete` on the storage account |
 | Identities and governance | Manage costs by using alerts, budgets | `budget-p4lab-persist-lab` |
-| Identities and governance | Assign roles at different scopes | Tag Contributor for the policy's managed identity, at resource-group scope |
+| Identities and governance | Assign roles at different scopes | Tag Contributor for the policy's managed identity, at resource-group scope; Key Vault Secrets Officer for you, at vault scope |
 | Identities and governance | Create users and groups (optional) | Section 8.7: an Entra group with a role |
 
 **Exam traps to remember**
@@ -42,16 +42,17 @@ None yet. The persist stack's storage account will hold P4's checkpoints from ph
 
 ## 6. Estimated Azure cost for this phase
 
-**Near $0.** Everything in the persist stack is free except the storage account, which holds nothing yet. Budgets, policies, locks, VNets, NSGs and ASGs are free.
+**Near $0.** Everything in the persist stack is free except the storage account, which holds nothing yet, and Key Vault operations (fractions of a cent; a Standard vault has no hourly or monthly charge). Budgets, policies, locks, VNets, NSGs and ASGs are free.
 
 ## 7. Files
 
 - [`terraform/persist/main.tf`](../../terraform/persist/main.tf): resource group, storage, lock, budget, policies, role assignments
 - [`terraform/persist/network.tf`](../../terraform/persist/network.tf): the VNet skeleton (phase 4 explains it)
+- [`terraform/persist/keyvault.tf`](../../terraform/persist/keyvault.tf): the vault and your role on it (phase 3 explains it)
 - [`terraform/persist/variables.tf`](../../terraform/persist/variables.tf) and [`lab.tfvars`](../../terraform/persist/lab.tfvars): inputs, with validation
 - `terraform/persist/local.auto.tfvars`: **created** by the deploy script with your email and IP; gitignored. The template is [`local.auto.tfvars.example`](../../terraform/persist/local.auto.tfvars.example)
 - [`terraform/persist/tests/persist.tftest.hcl`](../../terraform/persist/tests/persist.tftest.hcl): what the offline tests assert
-- [`scripts/Deploy-Lab.ps1`](../../scripts/Deploy-Lab.ps1): the one deploy command
+- [`scripts/Deploy-Lab.ps1`](../../scripts/Deploy-Lab.ps1): the one deploy command, and [`scripts/New-LabSecrets.ps1`](../../scripts/New-LabSecrets.ps1), which it runs after the apply
 
 ## 8. Commands
 
@@ -75,7 +76,9 @@ Performing the operation "terraform apply the plan shown above" on target "stack
 [Y] Yes  [A] Yes to All  [N] No  [L] No to All  [S] Suspend  [?] Help (default is "Y"):
 ```
 
-⚠️ **SECURITY:** this plan creates role assignments (Tag Contributor for two policy identities, on this resource group only) and firewall rules that admit your public IP to the storage account. Verify after the apply with `az role assignment list -g rg-p4lab-persist-lab -o table` and `az storage account show -n <account> --query networkRuleSet`.
+After the apply and a second plan, it runs `New-LabSecrets.ps1`, which generates every lab password and the agent SSH key on your workstation and writes them straight to the vault.
+
+⚠️ **SECURITY:** this plan creates role assignments (Tag Contributor for two policy identities, on this resource group only; **Key Vault Secrets Officer for you**, on the vault only) and firewall rules that admit your public IP to the storage account and the vault. Verify after the apply with `az role assignment list -g rg-p4lab-persist-lab -o table`, `az storage account show -n <account> --query networkRuleSet` and `az keyvault network-rule list --name <vault>`.
 
 ### 8.3 Look at what you built
 
@@ -149,7 +152,8 @@ az role assignment list -g rg-p4lab-persist-lab --query "[?principalType=='Group
 
 ## 9. Expected output
 
-- The plan ends with `Plan: 23 to add, 0 to change, 0 to destroy.`
+- The plan ends with `Plan: 25 to add, 0 to change, 0 to destroy.`
+- The secrets step prints one line per secret with the action `created`. Run the deploy again and every line says `kept (already exists)`: secrets are only ever created when missing.
 - After the apply, the second plan prints `No changes. Your infrastructure matches the configuration.`: the deploy script fails if it doesn't, because a configuration that changes something on every run isn't idempotent.
 - The health check passes the persist checks and warns `Core resource group … not found: normal between sessions`.
 - 8.4: the westus2 create fails with `RequestDisallowedByPolicy` and the lab's message *"The p4lab resource groups only allow resources in eastus2."*; the eastus2 NSG gets `project` and `environment` tags it wasn't given.
@@ -197,6 +201,7 @@ Terraform took a **lease** on the state blob for terminal A's run. Terminal B co
 | `No alert email set for the persist stack` | First run without `-AlertEmail` | Add `-AlertEmail`; it's saved for next time |
 | Plan wants to change something on the second run | Something outside Terraform changed a resource, or a non-idempotent value | Read the diff; the script stops and names it |
 | `AuthorizationFailed` creating policy or role assignments | You're Contributor, not Owner | Preflight checks this; use an Owner account |
+| The secrets step fails with Forbidden | Your new Key Vault role hasn't propagated | Deploy-Lab retries for 6 minutes; then rerun `./scripts/New-LabSecrets.ps1` |
 | The westus2 NSG was created | The policy assignment hasn't taken effect yet | Delete it, wait, retry |
 | `Error acquiring the state lock` when you didn't expect it | Another terminal, or a crashed run | Find the other run; `force-unlock` only if it's dead |
 | Budget creation fails with a start-date error | Budgets must start on the first of a month | The code does that; check your clock |

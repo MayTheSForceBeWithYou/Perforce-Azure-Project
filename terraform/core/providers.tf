@@ -10,12 +10,6 @@ provider "azurerm" {
   storage_use_azuread = true
 
   features {
-    key_vault {
-      # Lab trade-off: destroy purges the soft-deleted vault so the same name works next
-      # session. Production vaults keep purge protection on.
-      purge_soft_delete_on_destroy    = true
-      recover_soft_deleted_key_vaults = true
-    }
     log_analytics_workspace {
       # Skip the 14-day soft-delete on destroy, so nothing lingers after teardown.
       permanently_delete_on_destroy = true

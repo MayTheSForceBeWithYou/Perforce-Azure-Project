@@ -6,10 +6,11 @@
 .DESCRIPTION
     Each check prints PASS, WARN or FAIL with a fix. Exit 1 if anything FAILs.
 
-      Persist   resource group, storage firewall, the three containers
+      Persist   resource group, storage firewall, the three containers, every lab secret in
+                Key Vault
       Access    your current public IP is the one the NSG allows
-      Core      (skipped between sessions) VMs running, every lab secret present in
-                Key Vault, SSH reachable, cloud-init finished on each VM
+      Core      (skipped between sessions) VMs running, SSH reachable, cloud-init finished
+                on each VM
       P4        port 1666 answers, p4d and the backup timer are running, free-tier usage
       Jenkins   answers on 8080 (checked on the VM), every agent online, trigger token present
       Exposure  scripts/Test-Exposure.ps1
@@ -77,6 +78,19 @@ if ((Invoke-Az group exists --name $names.PersistResourceGroup) -ne 'true') {
         if ($allowed -eq $current) { Add-Result PASS 'Workstation IP allowed' $current }
         else { Add-Result FAIL 'Workstation IP allowed' "NSG allows $allowed, you are $current" 'scripts/Update-AccessIp.ps1' }
     }
+
+    # ---- Secrets (the vault is in the persist stack) --------------------------------------
+    try {
+        $have = Get-LabKeyVaultSecretName -VaultName $names.KeyVault
+        $want = @((Get-LabSecretCatalog).Name) + 'jenkins-agent-ssh-pubkey'
+        $missing = @($want | Where-Object { $_ -notin $have })
+        if ($missing) { Add-Result FAIL 'Key Vault secrets' "missing: $($missing -join ', ')" 'scripts/New-LabSecrets.ps1' }
+        else { Add-Result PASS 'Key Vault secrets' "$($want.Count) present" }
+        if ('jenkins-p4-trigger-token' -in $have) { Add-Result PASS 'P4 trigger token' 'in Key Vault' }
+        else { Add-Result WARN 'P4 trigger token' "not created yet: submits won't start builds" 'scripts/Invoke-Configure.ps1 -Role jenkins' }
+    } catch {
+        Add-Result FAIL 'Key Vault secrets' "can't list $($names.KeyVault): $_" 'Check your IP (Update-AccessIp.ps1) and your Key Vault Secrets Officer role'
+    }
 }
 
 # ---- Core ----------------------------------------------------------------------------------
@@ -91,18 +105,6 @@ if ((Invoke-Az group exists --name $names.CoreResourceGroup) -ne 'true') {
         if (-not $vm) { Add-Result FAIL "VM $($names.Vm[$role])" 'not found' 'Re-apply the core stack' }
         elseif ($vm.power -ne 'VM running') { Add-Result FAIL "VM $($vm.name)" $vm.power "az vm start -g $($names.CoreResourceGroup) -n $($vm.name)   (auto-shutdown may have stopped it)" }
         else { Add-Result PASS "VM $($vm.name)" "running, public $($vm.publicIp), private $($vm.privateIp)" }
-    }
-
-    try {
-        $have = Get-LabKeyVaultSecretName -VaultName $names.KeyVault
-        $want = @((Get-LabSecretCatalog).Name) + 'jenkins-agent-ssh-pubkey'
-        $missing = @($want | Where-Object { $_ -notin $have })
-        if ($missing) { Add-Result FAIL 'Key Vault secrets' "missing: $($missing -join ', ')" 'scripts/New-LabSecrets.ps1' }
-        else { Add-Result PASS 'Key Vault secrets' "$($want.Count) present" }
-        if ('jenkins-p4-trigger-token' -in $have) { Add-Result PASS 'P4 trigger token' 'in Key Vault' }
-        else { Add-Result WARN 'P4 trigger token' "not created yet: submits won't start builds" 'scripts/Invoke-Configure.ps1 -Role jenkins' }
-    } catch {
-        Add-Result FAIL 'Key Vault secrets' "can't list $($names.KeyVault): $_" 'Check your IP (Update-AccessIp.ps1) and your Key Vault Secrets Officer role'
     }
 
     $p4 = $byName[$names.Vm.p4]; $jenkins = $byName[$names.Vm.jenkins]; $agent = $byName[$names.Vm.agent]

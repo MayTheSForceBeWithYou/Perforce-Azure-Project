@@ -181,7 +181,7 @@ Describe 'Lab resource names' {
         (Get-TfText 'persist/main.tf') | Should -Match ([regex]::Escape("`"$($script:names.StorageLock)`""))
         (Get-TfText 'persist/network.tf') | Should -Match ([regex]::Escape('"nsg-p4lab-${each.key}"'))
         (Get-TfText 'core/main.tf') | Should -Match ([regex]::Escape('"rg-p4lab-core-${var.environment}"'))
-        (Get-TfText 'core/keyvault.tf') | Should -Match ([regex]::Escape('"kv-p4lab-${var.environment}-${local.suffix}"'))
+        (Get-TfText 'persist/keyvault.tf') | Should -Match ([regex]::Escape('"kv-p4lab-${var.environment}-${local.suffix}"'))
         (Get-TfText 'core/monitoring.tf') | Should -Match ([regex]::Escape('"log-p4lab-${var.environment}"'))
         foreach ($vm in $script:names.Vm.Values) { (Get-TfText 'core/vms.tf') | Should -Match ([regex]::Escape("`"$vm`"")) }
         $script:names.StorageAccount | Should -Be 'stp4lablab666ff6cc'

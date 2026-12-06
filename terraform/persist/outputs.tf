@@ -47,3 +47,12 @@ output "application_security_group_ids" {
   description = "ASG IDs by role (p4, jenkins, agents). Core attaches each VM's NIC to its role's ASG."
   value       = local.asg
 }
+
+output "key_vault_name" {
+  description = "Key Vault holding every lab secret (written by scripts/New-LabSecrets.ps1)."
+  value       = azurerm_key_vault.lab.name
+}
+
+output "key_vault_uri" {
+  value = azurerm_key_vault.lab.vault_uri
+}

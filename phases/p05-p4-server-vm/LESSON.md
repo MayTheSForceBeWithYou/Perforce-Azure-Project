@@ -1,12 +1,12 @@
-# Phase 5 · The VMs, managed disks, managed identities and Key Vault
+# Phase 5 · The VMs, managed disks, managed identities and Key Vault access
 
 [Course map](../../README.md#course-map) · Previous: [Phase 4](../p04-network-and-access/LESSON.md) · Next: [Phase 6, installing P4 →](../p06-p4-install/LESSON.md)
 
-**You already know** Linux VMs and SSH. **After this phase** the core stack is running: three VMs, their disks, identities, a Key Vault holding every lab secret, private DNS and monitoring. Nothing is installed on the VMs yet beyond what cloud-init does.
+**You already know** Linux VMs and SSH. **After this phase** the core stack is running: three VMs, their disks, identities that can read the lab's Key Vault, private DNS and monitoring. Nothing is installed on the VMs yet beyond what cloud-init does.
 
 ## 1. Goal
 
-Deploy the core stack, without configuring the software, and examine what makes a VM in this lab: size, image, disks, network interface, public IP, managed identity, auto-shutdown. Then use Key Vault: the secrets the deploy created, and a rotation.
+Deploy the core stack, without configuring the software, and examine what makes a VM in this lab: size, image, disks, network interface, public IP, managed identity, auto-shutdown. Then use Key Vault: how a VM reads the secrets phase 2's deploy created, and a rotation.
 
 ## 2. AZ-104 objectives practiced
 
@@ -48,7 +48,7 @@ Phases 1–4. Your SSH key loaded in the agent (`ssh-add -l`).
 ## 7. Files
 
 - [`terraform/core/vms.tf`](../../terraform/core/vms.tf) and the module [`terraform/modules/linux-vm/main.tf`](../../terraform/modules/linux-vm/main.tf)
-- [`terraform/core/keyvault.tf`](../../terraform/core/keyvault.tf), [`rbac.tf`](../../terraform/core/rbac.tf), [`dns.tf`](../../terraform/core/dns.tf), [`monitoring.tf`](../../terraform/core/monitoring.tf), [`governance.tf`](../../terraform/core/governance.tf)
+- [`terraform/core/rbac.tf`](../../terraform/core/rbac.tf) (the VM identities' roles on the persist stack's [vault](../../terraform/persist/keyvault.tf) and containers), [`dns.tf`](../../terraform/core/dns.tf), [`monitoring.tf`](../../terraform/core/monitoring.tf), [`governance.tf`](../../terraform/core/governance.tf)
 - [`cloud-init/p4.yaml`](../../cloud-init/p4.yaml), [`jenkins.yaml`](../../cloud-init/jenkins.yaml), [`agent-linux.yaml`](../../cloud-init/agent-linux.yaml): first-boot packages and the data disk
 - `terraform/core/local.auto.tfvars`: **created** with your email, IP and SSH **public** key
 - [`scripts/New-LabSecrets.ps1`](../../scripts/New-LabSecrets.ps1), [`scripts/Rotate-LabSecrets.ps1`](../../scripts/Rotate-LabSecrets.ps1)
@@ -63,7 +63,7 @@ Phases 1–4. Your SSH key loaded in the agent (`ssh-add -l`).
 ./scripts/Deploy-Lab.ps1 -SkipConfigure
 ```
 
-It re-checks persist (no changes), then plans and applies core, re-plans (must be "No changes"), and runs `New-LabSecrets.ps1`. ⚠️ **SECURITY:** this creates three public IPs (NSG-protected), role assignments for the VM identities (one container or the vault each) and for you (Key Vault Secrets Officer, Storage Blob Data Reader). Verify: `./scripts/Test-Exposure.ps1` and `az role assignment list --all --query "[?contains(scope,'p4lab')].{role:roleDefinitionName, scope:scope}" -o table`.
+It re-checks persist (no changes), then plans and applies core, re-plans (must be "No changes"), and runs `New-LabSecrets.ps1` (every secret already exists, so it creates nothing). ⚠️ **SECURITY:** this creates three public IPs (NSG-protected), role assignments for the VM identities (one container or the vault each) and for you (Storage Blob Data Reader). Verify: `./scripts/Test-Exposure.ps1` and `az role assignment list --all --query "[?contains(scope,'p4lab')].{role:roleDefinitionName, scope:scope}" -o table`.
 
 ### 8.2 Look at a VM
 
@@ -110,7 +110,7 @@ az role assignment list --assignee $p4id --all --query "[].{role:roleDefinitionN
 ### 8.5 Key Vault: the secrets, and a rotation
 
 ```powershell
-$kv = az keyvault list -g $core --query "[0].name" -o tsv
+$kv = az keyvault list -g rg-p4lab-persist-lab --query "[0].name" -o tsv
 az keyvault secret list --vault-name $kv --query "[].name" -o tsv
 ./scripts/Rotate-LabSecrets.ps1 -Name p4-dev1-password
 az keyvault secret list-versions --vault-name $kv -n p4-dev1-password --query "[].{created:attributes.created, enabled:attributes.enabled}" -o table
@@ -158,11 +158,11 @@ Then set `encryption_at_host = true` in `terraform/core/lab.tfvars` and run `./s
 
 ## 9. Expected output
 
-- 8.1: the core plan creates the resource group, Key Vault, workspace, DNS zone, three VMs with their NICs, public IPs, disks, extensions and schedules, role assignments and alerts; the second plan says `No changes.`; `New-LabSecrets.ps1` lists each secret as `created`.
+- 8.1: the core plan creates the resource group, workspace, DNS zone, three VMs with their NICs, public IPs, disks, extensions and schedules, role assignments, the vault's diagnostic setting and alerts; the second plan says `No changes.`; `New-LabSecrets.ps1` lists each secret as `kept (already exists)`.
 - 8.2: three `Standard_B2s` VMs `VM running`; `TrustedLaunch`; `SystemAssigned`; a data disk at LUN 0 of 32 GiB on `vm-p4-01`; five disks in all (`StandardSSD_LRS`).
 - 8.3: `status: done`; `findmnt /p4` shows an ext4 filesystem labelled `p4data`; `getent hosts` answers with Jenkins' 10.40.2.x address.
 - 8.4: an `expires_in` of several thousand seconds and `https://vault.azure.net`; the P4 identity has **Storage Blob Data Contributor** on `…/containers/p4-backups` and **Key Vault Secrets User** on the vault, nothing else.
-- 8.5: eight secret names (seven from the catalog plus `jenkins-agent-ssh-pubkey`); after rotation, two versions of `p4-dev1-password`. A VM asking without a version gets the **latest**.
+- 8.5: eight secret names (seven from the catalog plus `jenkins-agent-ssh-pubkey`; nine once phase 9 has added `jenkins-p4-trigger-token`); after rotation, two versions of `p4-dev1-password`. A VM asking without a version gets the **latest**.
 - 8.6: your workstation rules, the role rules, the deny at 4000, and the defaults.
 - 8.7: `RequestDisallowedByPolicy`, with the lab's message listing the allowed sizes.
 
@@ -186,7 +186,7 @@ Each VM asks the instance metadata service (169.254.169.254, reachable only from
 
 ### Secrets, end to end
 
-`New-LabSecrets.ps1` created every password and the agent SSH key on your workstation and sent them straight to Key Vault (phase 3 has the details). It only creates what's **missing**, so a redeploy never changes a password a server is using. `Rotate-LabSecrets.ps1` writes a new **version**; servers keep using what they read until you apply the new one (phase 6 shows how for P4). The vault is in core: a session teardown deletes and **purges** it, and the next session generates fresh secrets.
+`New-LabSecrets.ps1` created every password and the agent SSH key on your workstation and sent them straight to Key Vault (phase 3 has the details). It only creates what's **missing**, so a redeploy never changes a password a server is using. `Rotate-LabSecrets.ps1` writes a new **version**; servers keep using what they read until you apply the new one (phase 6 shows how for P4). The vault is in persist, so the same secrets carry over to every session; that's what lets phase 6 restore yesterday's P4 server and log in to it.
 
 ### Why `-SkipConfigure`
 
@@ -201,7 +201,6 @@ Each VM asks the instance metadata service (169.254.169.254, reachable only from
 | SSH asks for a passphrase every time | Key not in the agent | `ssh-add ~/.ssh/p4lab_ed25519` |
 | `cloud-init status` says `running` | First boot still installing packages | Wait; `cloud-init status --wait` |
 | `/p4` not mounted | The data disk path differs on your image (❓ above) | `ls -l /dev/disk/azure/`, then fix `cloud-init/p4.yaml` and redeploy core; record it |
-| `New-LabSecrets` fails with Forbidden | Your new Key Vault role hasn't propagated | Deploy-Lab retries for 6 minutes; rerun `./scripts/New-LabSecrets.ps1` |
 
 ## 13. Checkpoint questions
 

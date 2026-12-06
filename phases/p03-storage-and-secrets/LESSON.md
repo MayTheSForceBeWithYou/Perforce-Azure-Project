@@ -2,11 +2,11 @@
 
 [Course map](../../README.md#course-map) · Previous: [Phase 2](../p02-identity-and-governance/LESSON.md) · Next: [Phase 4, network and secure access →](../p04-network-and-access/LESSON.md)
 
-**You already know** object storage in general. **After this phase** you can explain every setting on the lab's storage account, you've used soft delete to undo a delete, and you know how a password gets from your workstation to a VM without ever touching Git, Terraform or a disk.
+**You already know** object storage in general. **After this phase** you can explain every setting on the lab's storage account and its Key Vault, you've used soft delete to undo a delete, and you know how a password gets from your workstation to a VM without ever touching Git, Terraform or a disk.
 
 ## 1. Goal
 
-Work with the persistent storage account that phase 2 deployed: its firewall, data-plane access, containers, lifecycle rules and soft delete. Then read the Key Vault design that phase 5 deploys: the vault lives in the core stack, with the VMs, so you'll create secrets there. This phase is about *how* they'll flow.
+Work with the persistent storage account that phase 2 deployed: its firewall, data-plane access, containers, lifecycle rules and soft delete. Then look at the Key Vault phase 2 also deployed, and the secrets the deploy put in it: how they got there, who can read them, and how they'll reach the VMs from phase 5. Rotation comes in phase 5, once there's a server to apply it to.
 
 ## 2. AZ-104 objectives practiced
 
@@ -20,7 +20,8 @@ Work with the persistent storage account that phase 2 deployed: its firewall, da
 | Storage | Configure soft delete for blobs and containers | 7 days; you'll undelete a blob |
 | Storage | Configure blob lifecycle management; storage tiers | Expire artifacts at 14 days, metadata at 90, backups cool at 7 and expire at 30 |
 | Identities and governance | Assign roles at different scopes | A data role at **container** scope |
-| Networking | Configure service endpoints for Azure PaaS | `Microsoft.Storage` on both subnets |
+| Networking | Configure service endpoints for Azure PaaS | `Microsoft.Storage` and `Microsoft.KeyVault` on both subnets |
+| Identities and governance | Key Vault secrets and RBAC | The vault's settings, its firewall, secret names and metadata, your role at vault scope |
 
 **Exam traps to remember**
 
@@ -49,8 +50,8 @@ Phase 2 done: the persist stack is deployed and `./scripts/Test-LabHealth.ps1` h
 
 - [`terraform/persist/main.tf`](../../terraform/persist/main.tf): the storage account, containers, lifecycle policy, lock
 - [`terraform/persist/network.tf`](../../terraform/persist/network.tf): the subnets' service endpoints the firewall relies on
-- [`terraform/core/keyvault.tf`](../../terraform/core/keyvault.tf): the vault (deployed in phase 5)
-- [`terraform/core/rbac.tf`](../../terraform/core/rbac.tf): who may read which secrets and containers
+- [`terraform/persist/keyvault.tf`](../../terraform/persist/keyvault.tf): the vault and your role on it
+- [`terraform/core/rbac.tf`](../../terraform/core/rbac.tf): from phase 5, which VM may read which secrets and containers
 - [`scripts/New-LabSecrets.ps1`](../../scripts/New-LabSecrets.ps1) and [`scripts/Rotate-LabSecrets.ps1`](../../scripts/Rotate-LabSecrets.ps1)
 - [`config/common/azure.sh`](../../config/common/azure.sh): how a VM reads a secret with its managed identity
 
@@ -121,9 +122,20 @@ az storage blob list --account-name $sa --container-name artifacts --auth-mode l
 
 `Update-AccessIp.ps1 -Force` re-applies the stack: the plan shows Terraform putting your address back. The firewall change can take a minute to apply in both directions.
 
-### 8.6 Read how secrets will flow
+### 8.6 The vault and its secrets
 
-No commands: read [`terraform/core/keyvault.tf`](../../terraform/core/keyvault.tf), [`scripts/New-LabSecrets.ps1`](../../scripts/New-LabSecrets.ps1) (and `Get-LabSecretCatalog` in [`scripts/lib/LabCommon.ps1`](../../scripts/lib/LabCommon.ps1)), and `kv_secret` in [`config/common/azure.sh`](../../config/common/azure.sh). Section 11 walks through it.
+First read [`terraform/persist/keyvault.tf`](../../terraform/persist/keyvault.tf), [`scripts/New-LabSecrets.ps1`](../../scripts/New-LabSecrets.ps1) (and `Get-LabSecretCatalog` in [`scripts/lib/LabCommon.ps1`](../../scripts/lib/LabCommon.ps1)), and `kv_secret` in [`config/common/azure.sh`](../../config/common/azure.sh). Section 11 walks through them. Then:
+
+```powershell
+$kv = az keyvault list -g $rg --query "[0].name" -o tsv
+az keyvault show -n $kv --query "{rbac:properties.enableRbacAuthorization, softDeleteDays:properties.softDeleteRetentionInDays, purgeProtection:properties.enablePurgeProtection, network:properties.networkAcls}"
+az keyvault secret list --vault-name $kv --query "[].{name:name, type:contentType, created:attributes.created}" -o table
+az role assignment list --scope (az keyvault show -n $kv --query id -o tsv) --query "[].{role:roleDefinitionName, who:principalType}" -o table
+```
+
+🔮 **Predict:** which of these commands needs a **data-plane** role, and which work with Owner alone?
+
+None of them prints a secret's **value**. You could (`az keyvault secret show` as Secrets Officer), but the lab never needs you to, and a value printed in a terminal lands in scrollback and logs.
 
 ## 9. Expected output
 
@@ -131,6 +143,7 @@ No commands: read [`terraform/core/keyvault.tf`](../../terraform/core/keyvault.t
 - 8.2: an authorization error ("This request is not authorized to perform this operation using this permission").
 - 8.4: after the delete, the plain list is empty, but the `--include d` list shows `phase3/hello.txt` with `deleted: True` and 7 days left. After `undelete`, it's back.
 - 8.5: the list fails while your address is missing (an authorization failure from the firewall), and works again after `Update-AccessIp.ps1`.
+- 8.6: RBAC `true`, soft delete 7 days, purge protection `false`; `networkAcls` with `defaultAction: Deny`, your address and the two subnets; eight secret names, passwords and an SSH key pair; one role assignment, **Key Vault Secrets Officer** for a `User` (you). `secret list` is the only data-plane call: it works because of that role, not because you're Owner.
 
 ## 10. Verification
 
@@ -168,9 +181,9 @@ The role you granted yourself in 8.3 is the only write access a human gets, and 
 2. It sends the value to Key Vault's REST API over HTTPS, with your Entra ID token. The value is never printed, never on a command line (where other processes could see it), never in a file, never in Terraform.
 3. On the VMs, scripts ask the **instance metadata service** (169.254.169.254, reachable only from inside the VM) for a token for the VM's managed identity, and read the secret with it. The P4 VM pipes passwords to `p4` on standard input; Jenkins gets its secrets as files on RAM-backed `/run` at every start.
 4. **Rotation:** `scripts/Rotate-LabSecrets.ps1` writes a new version; the old one stays as the previous version until you've applied the new one on the server.
-5. **Destruction:** the vault is in the core stack. A session teardown destroys it, and Terraform purges it from soft delete, so the secrets are gone and the name is free for the next session. New secrets are generated each session.
+5. **Lifetime:** the vault is in the persist stack, so it survives a session teardown. That's deliberate: the P4 backup a new session restores (phase 6) holds the users' passwords as hashes, and they must still match what's in the vault. `New-LabSecrets.ps1` only creates **missing** secrets, so a redeploy never changes a password. A vault costs nothing while idle (operations only). A full teardown deletes it and purges it from soft delete.
 
-Key Vault uses **RBAC** (not the older access policies): you get **Key Vault Secrets Officer** to write; the P4 and Jenkins VMs get **Key Vault Secrets User** (read) on that vault only.
+Key Vault uses **RBAC** (not the older access policies): you get **Key Vault Secrets Officer** to write; from phase 5 the P4 and Jenkins VMs get **Key Vault Secrets User** (read) on that vault only. Owner on the subscription doesn't include reading secrets: in RBAC mode that's a data-plane permission.
 
 ## 12. Common errors and troubleshooting
 

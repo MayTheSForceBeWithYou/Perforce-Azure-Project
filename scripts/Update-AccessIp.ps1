@@ -6,8 +6,8 @@
 
 .DESCRIPTION
     Home IP addresses change. When yours does, SSH and P4 time out, and the storage and Key
-    Vault firewalls reject you. This script writes the new address into each stack's
-    local.auto.tfvars and applies it with Terraform, so the change goes through the same
+    Vault firewalls reject you. All three live in the persist stack. This script writes the
+    new address into persist's local.auto.tfvars and applies it with Terraform, so the change goes through the same
     reviewed plan as everything else (no hand edits in the portal for Terraform to undo).
 
     The plan should show only the workstation address changing: the SSH and P4 rules in
@@ -46,9 +46,8 @@ if (-not $WorkstationIp) { $WorkstationIp = Get-LabWorkstationIp }
 $ctx = Get-LabAzureContext -Environment $Environment
 $env:ARM_SUBSCRIPTION_ID = $ctx.Account.id
 
-# Only stacks that are deployed: core is gone between sessions.
+# Every allowlist (NSGs, storage firewall, Key Vault firewall) lives in the persist stack.
 $stacks = @('persist')
-if ((Invoke-Az group exists --name $ctx.Names.CoreResourceGroup) -eq 'true') { $stacks += 'core' }
 
 $changed = $false
 foreach ($name in $stacks) {

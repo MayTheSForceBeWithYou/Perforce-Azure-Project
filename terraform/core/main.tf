@@ -18,6 +18,7 @@ locals {
     resource_group  = "rg-p4lab-persist-${var.environment}"
     storage_account = "stp4lab${var.environment}${local.suffix}"
     vnet            = "vnet-p4lab-${var.environment}"
+    key_vault       = "kv-p4lab-${var.environment}-${local.suffix}"
   }
 }
 
@@ -35,6 +36,11 @@ data "azurerm_resource_group" "persist" {
 
 data "azurerm_storage_account" "persist" {
   name                = local.persist.storage_account
+  resource_group_name = local.persist.resource_group
+}
+
+data "azurerm_key_vault" "lab" {
+  name                = local.persist.key_vault
   resource_group_name = local.persist.resource_group
 }
 

@@ -64,7 +64,7 @@ Phases are worked in order. Each lives in `phases/pNN-<topic>/LESSON.md`. A phas
 | 0 | Orientation, architecture, budget, safety rules, cost inventory | [Phase 0](phases/p00-orientation/LESSON.md) |
 | 1 | Repository, local tooling, and Terraform state bootstrap | [Phase 1](phases/p01-tooling-and-state/LESSON.md) |
 | 2 | Identity, governance, resource groups, tags, policy, budgets | [Phase 2](phases/p02-identity-and-governance/LESSON.md) |
-| 3 | Persistent storage, and how secrets flow (Key Vault is deployed in phase 5) | [Phase 3](phases/p03-storage-and-secrets/LESSON.md) |
+| 3 | Persistent storage, Key Vault, and how secrets flow | [Phase 3](phases/p03-storage-and-secrets/LESSON.md) |
 | 4 | Network, NSGs, DNS and secure workstation access | [Phase 4](phases/p04-network-and-access/LESSON.md) |
 | 5 | P4 server VM and managed disks | [Phase 5](phases/p05-p4-server-vm/LESSON.md) |
 | 6 | P4 installation through configuration as code | [Phase 6](phases/p06-p4-install/LESSON.md) |

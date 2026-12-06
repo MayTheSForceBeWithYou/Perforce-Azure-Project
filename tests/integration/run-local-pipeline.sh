@@ -6,6 +6,7 @@
 #   sudo tests/integration/run-local-pipeline.sh          # run, check, clean up
 #   sudo tests/integration/run-local-pipeline.sh --keep   # leave everything running to explore
 #   sudo tests/integration/run-local-pipeline.sh --p4-exercises   # P4 only: the phase 6-8 exercises
+#   sudo tests/integration/run-local-pipeline.sh --backup-restore # P4 only: backup, new server, restore
 #
 # What it does
 #   1. P4 Server 2026.2 binaries from ftp.perforce.com, checked against SHA256SUMS AND the GPG
@@ -26,9 +27,9 @@
 # python3, curl, jq, gpg.
 set -Eeuo pipefail
 
-KEEP=false; P4_EXERCISES=false
+KEEP=false; P4_EXERCISES=false; BACKUP_RESTORE=false
 for arg in "$@"; do
-  case "$arg" in --keep) KEEP=true ;; --p4-exercises) P4_EXERCISES=true ;; esac
+  case "$arg" in --keep) KEEP=true ;; --p4-exercises) P4_EXERCISES=true ;; --backup-restore) BACKUP_RESTORE=true ;; esac
 done
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 CACHE="${CACHE:-/var/cache/p4lab-test}"
@@ -43,15 +44,17 @@ fail() { log "FAIL $*"; log "Kept for debugging: $WORK (jenkins.log, p4d log /p4
 cleanup() {
   local p
   for p in "${PIDS[@]}"; do kill "$p" 2>/dev/null || true; done
+  systemctl stop p4d 2>/dev/null || true
+  rm -f /etc/systemd/system/p4d.service; systemctl daemon-reload 2>/dev/null || true
   pkill -u perforce p4d 2>/dev/null || true
   sleep 1
   rm -rf /p4 /etc/perforce /opt/p4lab /usr/local/bin/p4 /usr/local/bin/p4d
   userdel -r jenkins 2>/dev/null || true
   userdel perforce 2>/dev/null || true
-  rm -rf /tmp/p4lab-e2e.?????? 2>/dev/null || true   # this run and any earlier run kept with --keep or by a failure
+  rm -rf /tmp/p4lab-e2e.?????? /var/lib/p4lab-e2e-secrets 2>/dev/null || true   # this run and any earlier run kept with --keep or by a failure
 }
 if [[ "${1:-}" == --cleanup-only ]]; then cleanup; log "Cleaned up."; exit 0; fi
-on_exit() { if $KEEP; then log "Left running (--keep). Jenkins: $JURL (admin password: $WORK/secrets/jenkins-admin-password)"; else cleanup; fi; }
+on_exit() { if $KEEP; then log "Left running (--keep). Jenkins: $JURL (admin password: /var/lib/p4lab-e2e-secrets/jenkins-admin-password)"; else cleanup; fi; }
 trap on_exit EXIT
 
 [[ $EUID -eq 0 ]] || { echo "run as root"; exit 1; }
@@ -87,9 +90,10 @@ install -d -o perforce -g perforce -m 700 "$P4SSLDIR"
 runuser -u perforce -- env P4SSLDIR="$P4SSLDIR" p4d -Gc >/dev/null
 P4_TRUST_FINGERPRINT="$(runuser -u perforce -- env P4SSLDIR="$P4SSLDIR" p4d -Gf | sed -n 's/^Fingerprint: //p')"
 [[ "$P4_TRUST_FINGERPRINT" =~ ^([0-9A-F]{2}:){19,}[0-9A-F]{2}$ ]] || fail "couldn't read the TLS fingerprint"
-# Throwaway secrets, named like the Key Vault secrets. The P4 triggers run as perforce and
-# read the trigger token from here, so that account can read the folder.
-SECRETS_DIR="$WORK/secrets"; mkdir -m 750 "$SECRETS_DIR"; chgrp perforce "$SECRETS_DIR"; chmod 711 "$WORK"
+# Throwaway secrets, named like the Key Vault secrets. Outside /tmp: the p4d unit has
+# PrivateTmp, and its triggers read the Jenkins token from here (as perforce).
+SECRETS_DIR=/var/lib/p4lab-e2e-secrets
+rm -rf "$SECRETS_DIR"; install -d -m 750 -g perforce "$SECRETS_DIR"
 for s in p4-admin-password p4-svc-jenkins-password p4-op-backup-password p4-dev1-password p4-artist1-password jenkins-admin-password; do
   printf 'T%s9x' "$(head -c 18 /dev/urandom | base64 | tr -d '/+=\n')" > "$SECRETS_DIR/$s"
 done
@@ -98,12 +102,6 @@ mv "$SECRETS_DIR/jenkins-agent-ssh-key.pub" "$SECRETS_DIR/jenkins-agent-ssh-pubk
 printf '%s' "$(head -c 24 /dev/urandom | base64)" > "$SECRETS_DIR/p4-trigger-unusable-password"
 chgrp perforce "$SECRETS_DIR"/*; chmod 640 "$SECRETS_DIR"/*
 export P4LAB_TEST_SECRETS_DIR="$SECRETS_DIR"
-
-# p4d in the background, as the systemd unit runs it. Triggers inherit its environment.
-runuser -u perforce -- env P4SSLDIR="$P4SSLDIR" P4LOG="$P4LOG" P4LAB_TEST_SECRETS_DIR="$SECRETS_DIR" \
-  p4d -r "$P4ROOT" -J "$P4JOURNAL" -p "$P4PORT" >/dev/null 2>&1 &
-PIDS+=($!)
-ok "p4d started on $P4PORT (TLS fingerprint ${P4_TRUST_FINGERPRINT:0:17}...)"
 
 # config/ where the VM keeps it, plus this deployment's values (as Invoke-Configure.ps1 writes).
 install -d /opt/p4lab; cp -r "$REPO/config" /opt/p4lab/config
@@ -115,8 +113,17 @@ KEY_VAULT_NAME=test-not-used
 STORAGE_ACCOUNT=test-not-used
 JENKINS_TRIGGER_URL=$JURL/p4/change
 P4PORT_PUBLISHED=127.0.0.1:${P4PORT##*:}
+P4LAB_TEST_SECRETS_DIR=$SECRETS_DIR
 EOF
 install -d -m 755 /etc/perforce; install -m 644 /opt/p4lab/config/p4/p4lab.env /etc/perforce/p4lab.env
+
+# p4d under systemd with the lab's own unit, as install-p4d.sh installs it (triggers get the
+# unit's environment, including the test secrets folder above).
+sed "s|@P4D@|/usr/local/bin/p4d|" /opt/p4lab/config/p4/p4d.service > /etc/systemd/system/p4d.service
+systemctl daemon-reload
+systemctl start p4d || { journalctl -u p4d -n 20 --no-pager; fail "p4d.service didn't start"; }
+for _ in $(seq 1 30); do (exec 3<>/dev/tcp/127.0.0.1/"${P4PORT##*:}") 2>/dev/null && break; sleep 1; done
+ok "p4d.service (config/p4/p4d.service) started p4d on $P4PORT (TLS fingerprint ${P4_TRUST_FINGERPRINT:0:17}...)"
 
 /opt/p4lab/config/p4/seed-p4.sh > "$WORK/seed-p4.log" 2>&1 || { tail -20 "$WORK/seed-p4.log"; fail "seed-p4.sh"; }
 ok "seed-p4.sh: users, groups, protections, configurables, depot, streams, typemap, triggers"
@@ -146,6 +153,12 @@ echo x > "$CASE_ROOT/Assets/x.txt"
 rm -rf "$CASE_ROOT/Assets"
 
 # --p4-exercises: the phase 6-8 Perforce exercises instead of the Jenkins part.
+if $BACKUP_RESTORE; then
+  # shellcheck source=p4-backup-restore.sh
+  . "$(dirname "$0")/p4-backup-restore.sh"
+  log "All $PASS checks passed."
+  exit 0
+fi
 if $P4_EXERCISES; then
   # shellcheck source=p4-exercises.sh
   . "$(dirname "$0")/p4-exercises.sh"
