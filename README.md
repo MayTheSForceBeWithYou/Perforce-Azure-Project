@@ -7,7 +7,7 @@ Build, operate, break, repair, tear down and rebuild a small Perforce-backed gam
 
 Everything is infrastructure as code (Terraform) and configuration as code, kept in this repository. You never click through the portal to build anything.
 
-> **Status:** under construction. The plan of record is [SPEC.md](SPEC.md). Build steps 0 and 1 (verified facts, repository, tooling, state bootstrap) are done. Terraform, configuration, the sample game and the lessons arrive in later steps, so the course map below lists phases that aren't written yet.
+> **Status:** the lab itself (Terraform, configuration, the sample game, the pipeline, the failure exercises) is complete and tested offline and, for P4 and Jenkins, end to end on Linux. The lessons are being written in order: phases 0–3 are ready, the rest of the course map follows. The plan of record is [SPEC.md](SPEC.md).
 
 ## Safety rules
 
@@ -42,7 +42,7 @@ Region `eastus2`; Ubuntu 24.04 LTS on all Linux VMs; P4 Server 2026.2 on the fre
 | Folder | What's in it |
 |---|---|
 | [`phases/`](phases/README.md) | The tutorial: one folder per phase with a `LESSON.md` and exercises |
-| [`reference/`](reference/verified-facts.md) | Shared pages: verified facts, pricing snapshot, AZ-104 coverage matrix (architecture, cost model and checklists arrive with the phases) |
+| [`reference/`](reference/architecture.md) | Shared pages: [architecture](reference/architecture.md), [cost model and cost checklist](reference/cost-model.md), [access options](reference/access-options.md), [verified facts](reference/verified-facts.md), [AZ-104 coverage](reference/az104-coverage.md) |
 | [`answers/`](answers/README.md) | Checkpoint answers, kept apart so you try first |
 | [`terraform/`](terraform/README.md) | Infrastructure as code |
 | [`config/`](config/README.md), [`cloud-init/`](cloud-init/README.md) | VM configuration as code |
@@ -61,10 +61,10 @@ Phases are worked in order. Each lives in `phases/pNN-<topic>/LESSON.md`. A phas
 
 | # | Phase | Lesson |
 |---|---|---|
-| 0 | Orientation, architecture, budget, safety rules, cost inventory | planned |
-| 1 | Repository, local tooling, and Terraform state bootstrap | planned (scripts done) |
-| 2 | Identity, governance, resource groups, tags, policy, budgets | planned |
-| 3 | Persistent storage, Key Vault and secret generation | planned |
+| 0 | Orientation, architecture, budget, safety rules, cost inventory | [Phase 0](phases/p00-orientation/LESSON.md) |
+| 1 | Repository, local tooling, and Terraform state bootstrap | [Phase 1](phases/p01-tooling-and-state/LESSON.md) |
+| 2 | Identity, governance, resource groups, tags, policy, budgets | [Phase 2](phases/p02-identity-and-governance/LESSON.md) |
+| 3 | Persistent storage, and how secrets flow (Key Vault is deployed in phase 5) | [Phase 3](phases/p03-storage-and-secrets/LESSON.md) |
 | 4 | Network, NSGs, DNS and secure workstation access | planned |
 | 5 | P4 server VM and managed disks | planned |
 | 6 | P4 installation through configuration as code | planned |
@@ -75,7 +75,7 @@ Phases are worked in order. Each lives in `phases/pNN-<topic>/LESSON.md`. A phas
 | 11 | Artifact publication and build provenance | planned |
 | 12 | Monitoring, logging, alerts and diagnostics | planned |
 | 13 | Backup, checkpoint, restore and disaster recovery | planned |
-| 14 | Failure injection and troubleshooting | planned |
+| 14 | Failure injection and troubleshooting | planned (the [eight exercises](phases/p14-failure-injection/README.md) are ready) |
 | 15 | Security review and least-privilege hardening | planned |
 | 16 | Complete teardown | planned |
 | 17 | Clean rebuild from source control | planned |
@@ -88,4 +88,4 @@ Phases are worked in order. Each lives in `phases/pNN-<topic>/LESSON.md`. A phas
 - [Jenkins documentation](https://www.jenkins.io/doc/)
 - [Terraform azurerm provider](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs)
 
-The full, per-phase reference list lands in `reference/references.md`.
+A full, per-phase reference list comes with the last part of the course.
