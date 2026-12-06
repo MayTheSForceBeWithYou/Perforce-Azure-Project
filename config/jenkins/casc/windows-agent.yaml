@@ -1,0 +1,23 @@
+# Optional Windows build agent. install-jenkins.sh adds this file next to jenkins.yaml only
+# when WINDOWS_AGENT_HOST is set (deploy_windows_agent = true in terraform/core/lab.tfvars).
+# Same SSH key as the Linux agent; Windows Server's OpenSSH server runs the agent process.
+jenkins:
+  nodes:
+    - permanent:
+        name: agent-windows-01
+        nodeDescription: Windows build agent (vm-agent-win-01), optional
+        labelString: windows
+        mode: EXCLUSIVE
+        numExecutors: 1
+        remoteFS: 'C:\jenkins\agent'
+        launcher:
+          ssh:
+            host: "${WINDOWS_AGENT_HOST}"
+            port: 22
+            credentialsId: jenkins-agent-ssh
+            sshHostKeyVerificationStrategy: knownHostsFileKeyVerificationStrategy
+            javaPath: 'C:\Program Files\Microsoft\jdk-21\bin\java.exe'
+            launchTimeoutSeconds: 180
+            maxNumRetries: 5
+            retryWaitTime: 15
+        retentionStrategy: always

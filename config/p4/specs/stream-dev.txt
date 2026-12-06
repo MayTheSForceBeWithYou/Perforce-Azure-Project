@@ -4,6 +4,7 @@ Name:	dev
 Parent:	//game/main
 Type:	development
 Options:	allsubmit unlocked toparent fromparent mergedown
+ParentView:	inherit
 Description:
 	Development stream: merge down from main, copy up when stable.
 Paths:

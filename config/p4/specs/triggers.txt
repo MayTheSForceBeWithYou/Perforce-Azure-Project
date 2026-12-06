@@ -1,4 +1,6 @@
 # change-submit runs before a submit is accepted; a non-zero exit rejects it.
-# The script lives on the server (P4_TRIGGER_DIR), installed by seed-p4.sh.
+# change-commit runs after a submit succeeded: here it tells Jenkins to build.
+# The scripts live on the server (P4_TRIGGER_DIR), installed by seed-p4.sh.
 Triggers:
 	check-submit change-submit //game/... "python3 /p4/triggers/check-submit.py %change%"
+	notify-jenkins change-commit //game/main/... "/p4/triggers/notify-jenkins.sh %change%"

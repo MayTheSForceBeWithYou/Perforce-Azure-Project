@@ -1,7 +1,7 @@
 #cloud-config
-# Jenkins controller, first boot. Build step 3 baseline: OS packages and the Java runtime
-# Jenkins 2.580.x needs (Java 21). Jenkins itself is installed by
-# config/jenkins/install-jenkins.sh (build step 7). No secrets in this file.
+# Jenkins controller, first boot: OS packages and the Java runtime Jenkins 2.580.x needs
+# (Java 21). Jenkins itself is installed afterwards by config/jenkins/install-jenkins.sh
+# (scripts/Invoke-Configure.ps1). No secrets in this file.
 
 package_update: true
 package_upgrade: true

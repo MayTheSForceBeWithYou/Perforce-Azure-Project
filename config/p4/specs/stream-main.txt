@@ -4,6 +4,7 @@ Name:	main
 Parent:	none
 Type:	mainline
 Options:	allsubmit unlocked notoparent nofromparent mergedown
+ParentView:	inherit
 Description:
 	Mainline. Jenkins builds every submitted changelist here.
 Paths:

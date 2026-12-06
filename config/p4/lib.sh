@@ -3,47 +3,10 @@
 # Secrets are read from Key Vault with the VM's managed identity and kept in shell
 # variables only: never echoed, never written to disk, never passed as arguments.
 
-set -Eeuo pipefail
-
+# shellcheck disable=SC2034  # read by common/azure.sh (load_env)
 ENV_FILE="${P4LAB_ENV:-/etc/perforce/p4lab.env}"
-
-log() { printf '%s %s\n' "$(date -u +%H:%M:%S)" "$*" >&2; }
-die() { log "ERROR: $*"; exit 1; }
-
-require_root() { [[ $EUID -eq 0 ]] || die "run as root (sudo $0)"; }
-
-load_env() {
-  [[ -r "$ENV_FILE" ]] || die "$ENV_FILE not found. Run install-p4d.sh first (Invoke-Configure.ps1 copies it)."
-  set -a
-  # shellcheck source=p4lab.env
-  . "$ENV_FILE"
-  set +a
-}
-
-require_vars() {
-  local v
-  for v in "$@"; do [[ -n "${!v:-}" ]] || die "$v is not set in $ENV_FILE"; done
-}
-
-# Access token for an Azure resource from the instance metadata service (IMDS). Only
-# reachable from inside the VM; it returns a token for the VM's managed identity.
-imds_token() {
-  local resource="$1"
-  curl -sf --max-time 10 -H Metadata:true \
-    "http://169.254.169.254/metadata/identity/oauth2/token?api-version=2018-02-01&resource=${resource}" |
-    jq -er .access_token || die "no managed identity token for $resource (is the identity enabled?)"
-}
-
-# Prints one secret's current value to stdout, for capture into a variable:
-#   pw="$(kv_secret p4-admin-password)"
-kv_secret() {
-  local name="$1" token
-  require_vars KEY_VAULT_NAME
-  token="$(imds_token https://vault.azure.net)"
-  curl -sf --max-time 15 -H "Authorization: Bearer $token" \
-    "https://${KEY_VAULT_NAME}.vault.azure.net/secrets/${name}?api-version=7.4" |
-    jq -er .value || die "can't read secret $name from $KEY_VAULT_NAME (role 'Key Vault Secrets User'? firewall?)"
-}
+# shellcheck source=../common/azure.sh
+. "$(dirname "${BASH_SOURCE[0]}")/../common/azure.sh"
 
 # p4 as a given user on this host. Tickets live in a file only the perforce account can read.
 P4_TICKETS_FILE=/p4/.p4tickets
@@ -92,14 +55,22 @@ secret_for_user() {
   esac
 }
 
-# Set another user's password as the super user, from its Key Vault secret.
-# p4 asks for the new password twice, so it's sent twice.
+# Set another user's password to its Key Vault value, in two steps. A password that a super
+# user sets is EXPIRED (P4 2026.2: "Your password has expired, please change your password"
+# at the user's next login), so:
+#   1. the super user sets a random temporary password (p4 asks for it twice)
+#   2. the user changes it to the Key Vault value (old, new, new), which isn't expired
+# Every value travels on stdin; nothing is an argument or touches the disk.
 set_password() {
-  local user="$1" pw
+  local user="$1" pw tmp
   pw="$(kv_secret "$(secret_for_user "$user")")"
-  printf '%s\n%s\n' "$pw" "$pw" | p4u "${P4_SUPER_USER:-p4admin}" passwd "$user" >/dev/null ||
-    die "couldn't set the password for $user"
-  unset pw
+  tmp="Tmp$(head -c 24 /dev/urandom | base64 | tr -d '/+=\n')9"
+  printf '%s\n%s\n' "$tmp" "$tmp" | p4u "${P4_SUPER_USER:-p4admin}" passwd "$user" >/dev/null ||
+    die "couldn't set a temporary password for $user"
+  printf '%s\n%s\n%s\n' "$tmp" "$pw" "$pw" |
+    P4PORT="ssl:localhost:${P4PORT##*:}" P4USER="$user" P4TICKETS=/dev/null P4TRUST="$P4_TRUST_FILE" p4 passwd >/dev/null ||
+    die "$user couldn't change its temporary password to the Key Vault value"
+  unset pw tmp
 }
 
 # Prove a user can log in with its current Key Vault password, without touching the shared

@@ -1,7 +1,8 @@
 #cloud-config
-# Linux build agent, first boot. Build step 3 baseline: what the sample game build needs
-# (Python 3 standard library only) and the Java runtime the Jenkins SSH agent runs on.
-# Agent setup is completed in build step 7. No secrets in this file.
+# Linux build agent, first boot: what the sample game build needs (Python 3 standard library
+# only) and the Java runtime the Jenkins SSH agent runs on. The 'jenkins' account is created
+# afterwards by config/jenkins/setup-agent-linux.sh (scripts/Invoke-Configure.ps1).
+# No secrets in this file.
 
 package_update: true
 package_upgrade: true

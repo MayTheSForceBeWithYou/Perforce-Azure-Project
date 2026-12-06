@@ -4,7 +4,7 @@
 |---|---|
 | Source prompt | [PROMPT.md](PROMPT.md) |
 | Spec created | 2026-12-05 |
-| Status | **Steps 0–2 and 4–6 done; Step 3 done except 3.6 (optional exercises); Step 7 next** (see [§12 Build Plan](#12-build-plan-living-checklist)) |
+| Status | **Steps 0–2 and 4–7 done; Step 3 done except 3.6 (optional exercises); Step 8 next** (see [§12 Build Plan](#12-build-plan-living-checklist)) |
 | Owner of execution | Claude (authoring only — never deploys to the user's subscription) |
 
 This spec turns PROMPT.md into a buildable plan. It records how I read the prompt, the conflicts and gaps I found, the design decisions that settle them, what the deliverable must contain, and how each part will be checked. §12 is the step-by-step plan. I'll update it as work progresses.
@@ -44,7 +44,7 @@ A complete **tutorial repository** (not a deployment): Markdown lessons in numbe
 | C14 | "Ansible" is listed, but the learner's workstation is Windows. An Ansible control node needs WSL or Linux. | An extra toolchain just for configuration. | **cloud-init** (OS bootstrap, packages, disk mount, non-secret config) plus **idempotent bash scripts in the repo** pushed and run over SSH (`scp` / `ssh` from PowerShell 7, the built-in Windows OpenSSH). Explain why this is simpler than Ansible for 3–4 hosts, and name Ansible as the next step at scale. No secrets in `customData` (it's readable through the VM model). Secrets are fetched at runtime from Key Vault via IMDS and the managed identity. |
 | C15 | AZ-104 objectives that don't fit naturally (App Service, ACI/ACR, Container Apps, Load Balancer, VNet peering, Azure Files/File Sync, SSPR, management groups, and others). | Forcing services into the design, or gaps going unreported. | Natural optional fits get **optional exercises with their own teardown**: VMSS or ACI ephemeral build agents, VNet peering to a "studio branch" VNet, Azure Files share, JIT, Bastion, Azure Backup, a custom RBAC role, Entra group. Everything else is listed honestly as a **gap needing separate study** in the coverage matrix. |
 | C16 | AZ-104 skills outline version. Third-party sources cite a **17 Apr 2026** update with 5 domains. | Mapping to a stale outline. | Get the live study guide from learn.microsoft.com during the build. Record its "skills measured as of" date in the tutorial. Map phases to that exact outline wording. |
-| C17 | The prompt mentions **Unicode and case-sensitivity** but sets no choice. Unicode mode is one-way once turned on. | Corrupted or ambiguous assets for mixed Windows and Linux clients. | Decision (revised in Step 0 from Perforce's own guidance): **non-Unicode server**, with `utf8`/`utf16` file types in the typemap for text that contains Unicode. Perforce says not to use Unicode mode if you only need to manage Unicode text files. Keep the Linux default **case-sensitive** server and enforce consistent naming with the `change-submit` trigger (rejects paths that differ from an existing path only by case), as Perforce recommends. The lesson explains both choices, why they must be made before any data exists, and when a real studio would choose otherwise. |
+| C17 | The prompt mentions **Unicode and case-sensitivity** but sets no choice. Unicode mode is one-way once turned on. | Corrupted or ambiguous assets for mixed Windows and Linux clients. | Decision (revised in Step 0 from Perforce's own guidance): **non-Unicode server**, storing UTF-8 text as plain `text` (bytes unchanged; the `utf8` type adds a byte-order mark on sync, which JSON forbids, found by the end-to-end test) and keeping `utf8`/`utf16` for text that needs a BOM. Perforce says not to use Unicode mode if you only need to manage Unicode text files. Keep the Linux default **case-sensitive** server and enforce consistent naming with the `change-submit` trigger (rejects paths that differ from an existing path only by case), as Perforce recommends. The lesson explains both choices, why they must be made before any data exists, and when a real studio would choose otherwise. |
 | C18 | Budgets are evaluated with a delay of hours, not real time. | A false sense of protection. | Deploy budgets at **resource group scope** (`azurerm_consumption_budget_resource_group`, core and persist), plus an optional subscription budget. Teach the delay explicitly. Auto-shutdown (`azurerm_dev_test_global_vm_shutdown_schedule`) is the real-time guard, and teardown is the real guard. |
 
 ### 1.4 Things the prompt doesn't specify, and my assumptions
@@ -140,7 +140,7 @@ Workstation (Win11, dynamic public IP)
 
 Identity flows:
 - `vm-p4-01` system MI → **Storage Blob Data Contributor** on `p4-backups` (container scope), **Key Vault Secrets User** on KV.
-- `vm-jenkins-01` system MI → **Key Vault Secrets User** (Azure Key Vault credentials provider for Jenkins).
+- `vm-jenkins-01` system MI → **Key Vault Secrets User** (`fetch-secrets.sh` reads Jenkins' secrets at every start).
 - `vm-agent-*` system MI → **Storage Blob Data Contributor** on `artifacts` and `build-metadata` only.
 - Learner → Owner (deploy), plus **Storage Blob Data Reader** on persist storage (download artifacts). A custom role "P4Lab VM Operator" (start/stop/deallocate) is an optional exercise.
 
@@ -221,15 +221,21 @@ Perforce-Azure-Project/
 │  │  ├─ triggers/check-submit.py   # notify-jenkins.sh is added with Jenkins (Step 7)
 │  │  ├─ backup/ (p4-backup.sh, p4-restore.sh, p4-backup.service, p4-backup.timer)
 │  │  └─ admin/ (remove-stale-workspaces.sh, license-report.sh, rotate-p4-password.sh)
+│  ├─ common/azure.sh               # logging, settings file, Key Vault through the managed identity
 │  ├─ jenkins/
-│  │  ├─ install-jenkins.sh
-│  │  ├─ plugins.txt                # pinned
-│  │  ├─ casc/jenkins.yaml          # JCasC: security realm, agents, credentials via KV, p4 config, job DSL
-│  │  └─ jobs/game-build.groovy     # Job DSL seed
-│  └─ windows-agent/install-agent.ps1
-├─ pipelines/Jenkinsfile            # also seeded into //game/main
+│  │  ├─ jenkins.env  lib.sh  jenkins-p4lab.conf (systemd drop-in)
+│  │  ├─ install-jenkins.sh         # pinned package + key fingerprint, plugins from the lock file, JCasC, known_hosts
+│  │  ├─ plugins.txt                # complete lock file (80 plugins, no security warnings)
+│  │  ├─ casc/jenkins.yaml          # JCasC: local admin, matrix auth, no controller executors, SSH agent, credentials
+│  │  ├─ casc/windows-agent.yaml    # optional node, added only when the Windows agent exists
+│  │  ├─ jobs/lantern-keeper.groovy # Job DSL: the pipeline job, P4 trigger, Jenkinsfile from Perforce
+│  │  ├─ fetch-secrets.sh           # ExecStartPre: Key Vault -> files on tmpfs for JCasC
+│  │  ├─ new-trigger-token.sh  check-health.sh  setup-agent-linux.sh
+│  └─ windows-agent/install-agent.ps1   # OpenSSH, jenkins account, JDK 21, Python (Authenticode checked)
+├─ pipelines/README.md              # signpost: the pipeline lives in game/Jenkinsfile
 ├─ game/                            # seed content imported into //game/main
-│  ├─ src/ tests/ config/ docs/ tools/build.py tools/gen_assets.py
+│  ├─ Jenkinsfile                   # the pipeline, versioned in Perforce with the code
+│  ├─ src/ tests/ config/ docs/ tools/build.py tools/gen_assets.py tools/publish.py
 ├─ scripts/                         # PowerShell 7 workstation entry points
 │  ├─ Initialize-TfState.ps1        # idempotent bootstrap of the remote-state storage account (az CLI)
 │  ├─ Deploy-Lab.ps1                # single deploy command (preflight → fmt/validate → plan → apply → configure → verify)
@@ -243,7 +249,8 @@ Perforce-Azure-Project/
 │  ├─ Update-PricingSnapshot.ps1    # queries the Retail Prices API → reference/pricing-snapshot.json
 │  ├─ Get-LabCostEstimate.ps1       # computes hourly/daily/monthly cost from the snapshot
 │  └─ Test-Docs.ps1                 # link check, orphan-file check, excerpt-drift check, placeholder check
-└─ tests/                           # offline validation (Pester + python unittest)
+└─ tests/                           # Pester + python unittest (offline); jenkins/run-casc-check.sh and
+                                    # integration/run-local-pipeline.sh (Linux/WSL, no Azure)
 ```
 
 ---
@@ -265,7 +272,7 @@ Phases (one folder each, reordered from the prompt for dependencies; all underly
 | 6 | P4 install via config as code | Server root, journal, checkpoint, unicode/case, TLS, logs |
 | 7 | Depots, streams, users, groups, protections, typemaps, triggers | |
 | 8 | Sample game and binary asset workflow | Changelists, locking, shelving, branching, integrate, resolve conflict, labels |
-| 9 | Jenkins controller and agents | JCasC, KV credential provider, SSH agent (Linux), inbound WebSocket agent (Windows, optional) |
+| 9 | Jenkins controller and agents | JCasC, secrets from Key Vault through the VM identity into RAM, SSH agents (Linux; Windows optional, also over SSH) |
 | 10 | P4 → Jenkins pipeline | Pinned changelist, trigger, polling fallback |
 | 11 | Artifact publication and provenance | Download plus prove the changelist from the workstation |
 | 12 | Monitoring, logging, alerts | |
@@ -299,7 +306,7 @@ Phases (one folder each, reordered from the prompt for dependencies; all underly
 | SSH keys | ed25519 generated on the workstation (`~/.ssh/p4lab_ed25519`); public key passed as a parameter; password auth disabled; Jenkins → agent key generated and stored only in KV |
 | Restricted network | NSG allowlist /32; agents have no inbound from the internet; Jenkins only through an SSH tunnel; `Test-Exposure.ps1` lists every NSG rule with a source of `*`/`Internet` and fails if any exist |
 | P4 TLS | `ssl:1666`, self-signed cert generated on the server (`p4d -Gc`), fingerprint verified out of band (`p4 trust`); explains the trust-on-first-use risk |
-| Jenkins credentials | Azure Key Vault credentials provider plugin (MI); nothing in JCasC is secret. The P4 `change-commit` trigger calls Jenkins with a Jenkins API token, which lives in Key Vault and is read by the P4 VM's managed identity at trigger time |
+| Jenkins credentials | Secrets are read from Key Vault through the controller's managed identity at every start (`fetch-secrets.sh`) into files on tmpfs that JCasC reads; nothing in JCasC or Git is secret. Credentials are stored by Jenkins encrypted on its disk. The P4 `change-commit` trigger calls Jenkins with the `p4-trigger` user's API token, which lives in Key Vault and is read by the P4 VM's managed identity at trigger time. |
 | Rotation | `Rotate-LabSecrets.ps1` (P4 svc password, Jenkins admin, agent SSH key), with steps to verify old credentials fail |
 | Audit | Activity log, KV diagnostics, P4 `P4AUDIT` / structured logs, Jenkins audit trail plugin |
 | Windows agent password (exception) | Windows VMs require an admin password and azurerm has no write-only form for it, so a `random_password` lands in core state. Accepted because the state blob is Entra-only, the agent is optional and rebuilt every session, and nothing uses the password (no RDP). Flagged ⚠️ in `vms.tf` |
@@ -335,7 +342,7 @@ The PROMPT.md criteria, each mapped to a tutorial step **and** an observable che
 | P4 free tier limits | perforce.com free version control page and license docs |
 | P4 install and packages | package.perforce.com; P4 Server admin guide and release notes (`ftp.perforce.com/perforce/r26.2/doc/user/relnotes.txt`) |
 | Jenkins LTS and Java | jenkins.io/changelog-stable, jenkins.io/doc/book/installing/linux, Java support policy |
-| p4 plugin and JCasC | plugins.jenkins.io/p4, plugins.jenkins.io/configuration-as-code, plugins.jenkins.io/azure-keyvault |
+| p4 plugin and JCasC | plugins.jenkins.io/p4, plugins.jenkins.io/configuration-as-code (secrets.adoc), plugins.jenkins.io/job-dsl |
 | B-series sizes | learn.microsoft.com/azure/virtual-machines/sizes/general-purpose/bv1-series (B2s, B2ms); .../basv2-series (Basv2 alternative) |
 | Default outbound access | learn.microsoft.com/azure/virtual-network/ip-services/default-outbound-access |
 | JIT / Defender P2 | learn.microsoft.com/azure/defender-for-cloud/just-in-time-access-overview |
@@ -364,10 +371,12 @@ Tools available locally (checked 2026-12-05): Azure CLI 2.91.0, Terraform 1.9.8 
 | Bash | `bash -n` on every `.sh`; shellcheck if obtainable |
 | cloud-init / JCasC YAML | YAML parse; cloud-init `#cloud-config` header check; size < 64 KB after base64 |
 | Sample game | `python -m unittest` and `python tools/build.py` produce a zip plus `build-info.json` |
+| Jenkins (Linux/WSL, no Azure) | `tests/jenkins/run-casc-check.sh`: the pinned war and plugins (checksums, no security warnings), JCasC applied strictly, security, job, credentials, agents, declarative validation |
+| P4 + Jenkins end to end (disposable Linux/WSL, no Azure) | `tests/integration/run-local-pipeline.sh`: the real `config/` scripts against P4 Server 2026.2 and Jenkins 2.580.3 with throwaway secrets |
 | Lessons and docs | `scripts/Test-Docs.ps1`: every relative link resolves; every important lab file is linked by at least one lesson; quoted excerpts match their source; the course map lists every phase folder in order; Mermaid blocks parse (via `@mermaid-js/mermaid-cli` if installable, otherwise a syntax review); no `TODO`/`insert` placeholders except deliberately marked `<<YOU SUPPLY: …>>` values |
 | Secrets | Regex scan of the whole repository for keys, passwords, connection strings |
 
-What can't be verified without a subscription, and is listed as such in VALIDATION.md and the tutorial: `terraform plan`/`apply` against real Azure, actual cloud-init runtime behavior, plugin runtime behavior, real prices on the learner's agreement, and quotas.
+What can't be verified without a subscription, and is listed as such in VALIDATION.md and the tutorial: `terraform plan`/`apply` against real Azure, actual cloud-init runtime behavior, managed identity and Key Vault access from the VMs, the Windows agent, real prices on the learner's agreement, and quotas. (P4 and Jenkins runtime behavior is now exercised locally by the end-to-end test; Azure-specific parts use a test seam that reads secrets from files.)
 
 ---
 
@@ -427,19 +436,20 @@ Status legend: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blo
 - [x] 5.7 Workstation side: `scripts/Invoke-Configure.ps1` (waits for cloud-init, copies `config/p4`, appends Key Vault/storage/FQDN, runs install and seed, prints the TLS fingerprint); `Deploy-Lab.ps1` runs it after secrets; `Test-LabHealth.ps1` checks port 1666, p4d, the backup timer and free-tier usage.
 
 ### Step 6 — Sample game
-- [x] 6.1 "Lantern Keeper" (original grid puzzle): `src/lantern` (rules, binary `.level` format, BFS solver, CLI), `config/` (+ `loc/en.json` as `utf8`), `docs/design.md`, `tools/gen_assets.py`. Assets are generated, not committed to Git (`game/assets/` ignored): 2 PNGs (stored-deflate, so no zlib version changes them), 3 WAVs (integer-only waveforms), 3 levels of 1/3/5 MB (seeded Mersenne Twister padding); `tools/asset-manifest.json` holds their hashes.
+- [x] 6.1 "Lantern Keeper" (original grid puzzle): `src/lantern` (rules, binary `.level` format, BFS solver, CLI), `config/` (+ `loc/en.json`, stored as `text`: see Step 7), `docs/design.md`, `tools/gen_assets.py`. Assets are generated, not committed to Git (`game/assets/` ignored): 2 PNGs (stored-deflate, so no zlib version changes them), 3 WAVs (integer-only waveforms), 3 levels of 1/3/5 MB (seeded Mersenne Twister padding); `tools/asset-manifest.json` holds their hashes.
 - [x] 6.2 `tools/build.py`: compile gate (py_compile to a temp dir) → assets checked against the manifest → tests in-process → reproducible zip (sources, stored, sorted, fixed dates, `version.json`) → `build-info.json` (changelist, stream, build number, timestamp, agent, OS, Python, result, failed step, test counts, package hash, `inputs_sha256`). Always writes build-info; exit 1 on failure, no package.
 - [x] 6.3 Run locally: 18 game tests pass (every level proven winnable by the solver); asset hashes identical on Windows/Python 3.13 and Linux (WSL)/Python 3.14; **the same changelist built on both gives the same package hash**; compile and test failures produce FAILURE build-info with the right step.
 - [x] 6.4 `config/p4/seed-game.sh` (code submitted as dev1, generated assets as artist1, temporary `LineEnd: unix` workspaces deleted afterwards; skipped if `//game/main` has files), run by `Invoke-Configure.ps1`. Typemap gained `.level` and `.bin`. **The lock/shelve/branch/integrate/conflict/label exercise scripts move to Step 9** with the phase 8 lesson they belong to.
 
 ### Step 7 — Jenkins configuration as code
-- [ ] 7.0a Jenkins workspaces must use `LineEnd: unix` (the p4 plugin's workspace setting). A Windows workspace defaults to CRLF text, which would change the package bytes and break reproducibility across agents.
-- [ ] 7.0 `config/p4/triggers/notify-jenkins.sh` (`change-commit`, token from Key Vault) and its line in `specs/triggers.txt`
-- [ ] 7.1 `cloud-init/jenkins.yaml`, `install-jenkins.sh` (pinned LTS, Java 21, plugin manager)
-- [ ] 7.2 `plugins.txt` pinned; `casc/jenkins.yaml` (security, KV credentials, agents, p4 global config, Job DSL seed)
-- [ ] 7.3 `Jenkinsfile` (CHANGELIST param, pinned sync, build, test, package, upload via MI, metadata, clear result)
-- [ ] 7.4 Linux agent cloud-init; Windows agent `install-agent.ps1`
-- [ ] 7.5 YAML/Groovy sanity checks
+- [x] 7.0a Workspaces use `LineEnd: unix` through a `manualSpec` stream workspace (only the manual spec has a line-ending field). Proven end to end: a Jenkins build from Perforce has the same `inputs_sha256` as a local build of the Git checkout.
+- [x] 7.0 `config/p4/triggers/notify-jenkins.sh` (`change-commit`; token from Key Vault on curl's stdin; payload unencoded; never fails a submit; logs to syslog) and its line in `specs/triggers.txt`
+- [x] 7.1 `install-jenkins.sh` (Jenkins apt key fingerprint checked, `jenkins=2.580.3` held, plugin manager SHA-256 checked, exactly the lock file's plugins, JCasC, systemd drop-in, agent host keys, post-start check); `cloud-init/jenkins.yaml` unchanged (Java 21)
+- [x] 7.2 `plugins.txt` as a complete lock file (the 11 chosen plugins pin 69 dependencies; `--latest false` alone picked 5 versions with security advisories). `azure-keyvault` was dropped: unused once secrets come from `fetch-secrets.sh`. `casc/jenkins.yaml`: local admin + `p4-trigger` user, matrix authorization, 0 controller executors, no inbound agent port, SSH agent with known_hosts verification, P4 and SSH credentials, Job DSL. **Secrets: `fetch-secrets.sh` (ExecStartPre, root) reads them from Key Vault with the VM's identity into files on tmpfs, which JCasC reads as `${name}`.** The Azure Key Vault JCasC secret source was not used: its managed-identity behavior wasn't documented and couldn't be tested without Azure; the file source is documented and testable.
+- [x] 7.3 `game/Jenkinsfile` (CHANGELIST and AGENT_LABEL parameters, number check, pinned `checkout perforce` with `FilterLatestWithPinImpl`, build with `PYTHONDONTWRITEBYTECODE`, archive, publish in `post { always }` so failures are recorded) and `tools/publish.py` (stdlib upload with the agent's managed identity; 3 unit tests). The job (`jobs/lantern-keeper.groovy`) reads the Jenkinsfile from `//game/main` with a lightweight checkout.
+- [x] 7.4 `setup-agent-linux.sh` (jenkins account, key restricted with `from=`, unusable but unlocked password); Windows: `install-agent.ps1` (OpenSSH Server, non-admin jenkins account, JDK 21 and Python 3.13.15 with Authenticode checks) via Azure Run Command with only the public key as parameter, and `casc/windows-agent.yaml`. **The Windows agent is untested** (no Windows VM).
+- [x] 7.5 Checks: `tests/jenkins/run-casc-check.sh` (13 checks on the real pinned Jenkins in WSL) and `tests/integration/run-local-pipeline.sh` (17 checks: real P4 2026.2 seeded by the lab scripts, SSH agent, Jenkins, pinned builds, reproducible package, trigger-started build). Pester: plugin lock, JCasC YAML and `${...}` names, trigger p4port matches the credential, credential IDs, parse every `.ps1`. The end-to-end run found and fixed 8 bugs in Steps 5–7 (verified-facts lists them).
+- [x] 7.6 Workstation: `Invoke-Configure.ps1` roles p4 → agents → jenkins (copies `config/common` too, appends deployment values, creates the trigger token straight into Key Vault); `Test-LabHealth.ps1` checks Jenkins, agents and the trigger token; `Get-LabKeyVaultSecretValue` (REST read).
 
 ### Step 8 — Failure injection and repair (`phases/p14-failure-injection/fNN-*/`: README + inject.ps1 + repair.ps1)
 - [ ] 8.1 P4 connection/permission failure (protections change / expired ticket / NSG)
@@ -481,3 +491,4 @@ Status legend: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blo
 | 2026-12-06 | 4 | Workstation scripts: `Deploy-Lab`, `Remove-Lab`, `Update-AccessIp`, `New-LabSecrets`, `Rotate-LabSecrets`, `Test-LabHealth`, `Test-Exposure`, `Test-NoBillableResources`, `Get-LabCostEstimate`, with their shared helpers in `LabCommon.ps1` (names computed like Terraform, so teardown works without state). Fixed leftovers from the B2s switch (preflight default, pricing roles, README, SPEC §1.4, coverage row for encryption at host is now Optional). Pricing script retries HTTP 429. Read-only smoke runs against the author's subscription: `Test-NoBillableResources` (clean), `Test-Exposure`, `Test-LabHealth`, `Remove-Lab -Mode Full -WhatIf`. Deploy, teardown and secret writes were not run. Nothing deployed. |
 | 2026-12-06 | 5 | P4 Server configuration as code in `config/p4` (install, seed, specs, submit trigger, backup/restore with timer, admin scripts) and `scripts/Invoke-Configure.ps1`; Deploy-Lab configures P4, Remove-Lab backs up before a session teardown, Test-LabHealth checks P4. P4 2026.2 admin guide read for SSL, security levels, protections, triggers, typemap modifiers, journals and passwords (verified-facts); `configure-p4d.sh` dropped because its flags are undocumented; unconfirmed items listed in verified-facts and checked by the scripts at run time. 104 Pester tests pass (including shellcheck 0.11.0 at warning level, which found two `ls | grep` pipelines, an unused loop variable and an unfollowable `source`, all fixed) plus 8 Python unit tests. Nothing deployed and no P4 server run: the scripts are untested against a live server. |
 | 2026-12-06 | 6 | Sample game "Lantern Keeper" in `game/` with deterministic asset generator, reproducible `build.py`, 18 unit tests, and `seed-game.sh` import (code as dev1, assets as artist1). Verified locally: identical asset and package hashes on Windows (Python 3.13) and Linux/WSL (Python 3.14). SPEC §3 stream and group names aligned with what Step 5 built. Unmerged step-1 branch reviewed: its unique notes carried over, branch deleted. P4 import untested against a live server. |
+| 2026-12-06 | 7 | Jenkins configuration as code (`config/jenkins`, `config/windows-agent`, `config/common`, `game/Jenkinsfile`, `game/tools/publish.py`, P4 `notify-jenkins.sh`) and Invoke-Configure roles for agents and Jenkins. With the learner's WSL distro: Jenkins 2.580.3 and its plugins checked (13 checks), then an end-to-end run against a real P4 Server 2026.2 seeded by the lab's own scripts (17 checks). That run found 8 bugs no offline check could (P4 bootstrap order at security 4, expired super-set passwords, missing `ParentView`, configurable read-back format, credential host:port, utf8 BOM breaking JSON, unencoded trigger payload, polling reusing the pin), all fixed; and resolved most of the ❓ P4 facts. Plugins became a full lock file after `--latest false` picked 5 vulnerable dependency versions. Nothing deployed to Azure; the Windows agent is untested. |
