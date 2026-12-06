@@ -4,7 +4,7 @@
 |---|---|
 | Source prompt | [PROMPT.md](PROMPT.md) |
 | Spec created | 2026-12-05 |
-| Status | **Steps 0–2 and 4–8 done; Step 3 done except 3.6 (optional exercises); Step 9 next** (see [§12 Build Plan](#12-build-plan-living-checklist)) |
+| Status | **Steps 0–2 and 4–8 done; Step 3 done except 3.6 (optional exercises); Step 9 in progress (9a: phases 0–3)** (see [§12 Build Plan](#12-build-plan-living-checklist)) |
 | Owner of execution | Claude (authoring only — never deploys to the user's subscription) |
 
 This spec turns PROMPT.md into a buildable plan. It records how I read the prompt, the conflicts and gaps I found, the design decisions that settle them, what the deliverable must contain, and how each part will be checked. §12 is the step-by-step plan. I'll update it as work progresses.
@@ -267,7 +267,7 @@ Phases (one folder each, reordered from the prompt for dependencies; all underly
 | 0 | Orientation, architecture, budget, safety rules, cost inventory | Mermaid diagram, resource inventory table (all 9 required columns), cost tables |
 | 1 | Repo, local tooling, and Terraform state bootstrap | Preflight script, tflint, Git hygiene, `Initialize-TfState.ps1`, backend and state concepts |
 | 2 | Identity, governance, RGs, tags, policy, budgets | `persist` stack + `core/governance.tf`, lock on persist |
-| 3 | Persistent storage and Key Vault, secret generation | Prompt's phase 5 moved earlier: secrets must exist before VMs |
+| 3 | Persistent storage, and how secrets flow | Storage hands-on on the persist stack; Key Vault design only. The vault is in core, so it is used hands-on in phase 5 |
 | 4 | Network, NSG/ASG, DNS, secure access | Includes the access option comparison and `Update-AccessIp` |
 | 5 | P4 server VM and managed disks | |
 | 6 | P4 install via config as code | Server root, journal, checkpoint, unicode/case, TLS, logs |
@@ -463,9 +463,10 @@ Shared: `faults.sh` (VM-side actions), `FaultLab.ps1` (PowerShell helpers), `Sta
 - [x] 8.7 Validation: f01–f04 run for real in `tests/integration/run-local-pipeline.sh` (25 checks; the READMEs quote its output). f05–f08 need Azure and are **untested**. `tests/Phases.Tests.ps1`: structure, README sections, actions exist, parse, analyzer; shellcheck covers `faults.sh`.
 
 ### Step 9 — Tutorial content
-- [ ] 9.1 Root `README.md`: assumptions, safety rules, course map; `PROGRESS.md` template
-- [ ] 9.2 `reference/architecture.md` (Mermaid diagram + 9-column inventory), `reference/cost-model.md`, `reference/access-options.md`
-- [ ] 9.3 `phases/p00`–`p06` lessons + exercises + answers
+Delivered in four PRs: 9a (9.1, 9.2, phases 0–3), 9b (phases 4–8), 9c (phases 9–13), 9d (phases 14–18, 9.7, 9.8).
+- [x] 9.1 Root `README.md`: status, safety rules, folder table, course map linking each written lesson; `PROGRESS.md` template (unchanged)
+- [x] 9.2 `reference/architecture.md` (Mermaid diagram; inventory with the prompt's 8 columns plus Lifecycle), `reference/cost-model.md` (figures from `Get-LabCostEstimate.ps1`, what bills when stopped vs deallocated, final cost checklist), `reference/access-options.md`
+- [~] 9.3 `phases/p00`–`p06` lessons + exercises + answers. **Done: p00–p03** with answers. p03 covers storage hands-on and the secrets *design*: Key Vault lives in the core stack, so its hands-on work (New-LabSecrets, rotation) moves to phase 5, when core is first deployed, instead of deploying VMs early
 - [ ] 9.4 `phases/p07`–`p11` lessons + exercises + answers
 - [ ] 9.5 `phases/p12`–`p15` lessons + break/fix exercises + answers
 - [ ] 9.6 `phases/p16`–`p18` lessons + answers
@@ -496,3 +497,4 @@ Shared: `faults.sh` (VM-side actions), `FaultLab.ps1` (PowerShell helpers), `Sta
 | 2026-12-06 | 6 | Sample game "Lantern Keeper" in `game/` with deterministic asset generator, reproducible `build.py`, 18 unit tests, and `seed-game.sh` import (code as dev1, assets as artist1). Verified locally: identical asset and package hashes on Windows (Python 3.13) and Linux/WSL (Python 3.14). SPEC §3 stream and group names aligned with what Step 5 built. Unmerged step-1 branch reviewed: its unique notes carried over, branch deleted. P4 import untested against a live server. |
 | 2026-12-06 | 7 | Jenkins configuration as code (`config/jenkins`, `config/windows-agent`, `config/common`, `game/Jenkinsfile`, `game/tools/publish.py`, P4 `notify-jenkins.sh`) and Invoke-Configure roles for agents and Jenkins. With the learner's WSL distro: Jenkins 2.580.3 and its plugins checked (13 checks), then an end-to-end run against a real P4 Server 2026.2 seeded by the lab's own scripts (17 checks). That run found 8 bugs no offline check could (P4 bootstrap order at security 4, expired super-set passwords, missing `ParentView`, configurable read-back format, credential host:port, utf8 BOM breaking JSON, unencoded trigger payload, polling reusing the pin), all fixed; and resolved most of the ❓ P4 facts. Plugins became a full lock file after `--latest false` picked 5 vulnerable dependency versions. Nothing deployed to Azure; the Windows agent is untested. |
 | 2026-12-06 | 8 | Eight failure exercises in `phases/p14-failure-injection` (P4 permissions, failed sync, compile, test, artifact upload, network, identity, storage), with shared `faults.sh`/`FaultLab.ps1`. f01–f04 run against real P4 and Jenkins in the end-to-end test (25 checks), so their READMEs quote real output. That found a pipeline bug (a pinned build of a changelist outside the stream built the head) and showed P4 hides "no access" behind "password invalid". `publish.py` now publishes build metadata even when the package upload fails. Local merged branches deleted. f05–f08 need Azure: untested. |
+| 2026-12-06 | 9a | Root README course map and status; `reference/architecture.md`, `cost-model.md`, `access-options.md`; lessons and answers for phases 0–3 (14-part template, predict/break/explain steps, ⚠️ SECURITY notes). VM state billing and static public IP billing checked against Microsoft's pages (verified-facts). Phase 3 scope changed: Key Vault hands-on moves to phase 5. |
