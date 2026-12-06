@@ -1,6 +1,6 @@
 # Phase 8 · The sample game and the binary-asset workflow
 
-[Course map](../../README.md#course-map) · Previous: [Phase 7](../p07-p4-structure/LESSON.md) · Next: Phase 9, Jenkins (lesson coming in the next part of the course)
+[Course map](../../README.md#course-map) · Previous: [Phase 7](../p07-p4-structure/LESSON.md) · Next: [Phase 9, Jenkins →](../p09-jenkins/LESSON.md)
 
 **You already know** branching and merging in Git. **After this phase** you've worked like a small studio: locked a binary asset, shelved a change for review, moved work between streams, resolved a conflict, and marked a release with a label.
 

@@ -67,7 +67,7 @@ Phase numbers refer to `phases/pNN-*` folders (see the course map in the root RE
 | Configure Azure Storage redundancy | Partial | p03 (LRS chosen; other options compared) | storage account | |
 | Configure object replication | Gap | — | — | |
 | Configure storage account encryption | Partial | p03 (encryption at rest explained; customer-managed keys not used) | storage account | |
-| Manage data by using Azure Storage Explorer and AzCopy | Core | p13 (AzCopy backup upload with managed identity) | storage account | |
+| Manage data by using Azure Storage Explorer and AzCopy | Partial | p11, p13 (`az storage blob` with Entra auth; the VMs upload through the REST API with their managed identities). AzCopy and Storage Explorer themselves aren't used | storage account | |
 
 ### Configure Azure Files and Azure Blob Storage
 
@@ -164,23 +164,23 @@ Phase numbers refer to `phases/pNN-*` folders (see the course map in the root RE
 | Objective | Status | Where (planned) | Resources | Evidence |
 |---|---|---|---|---|
 | Interpret metrics in Azure Monitor | Core | p12 | VM metrics | |
-| Configure log settings in Azure Monitor | Core | p12 (diagnostic settings, data collection rules) | DCR, diagnostic settings | |
+| Configure log settings in Azure Monitor | Core | p12 (diagnostic settings, data collection rules). Gap inside it: the P4 server log isn't collected (a custom text log wasn't built: see p12) | DCR, diagnostic settings | |
 | Query and analyze logs in Azure Monitor | Core | p12, p14 (KQL) | Log Analytics | |
 | Set up alert rules, action groups, and alert processing rules in Azure Monitor | Core | p12 (metric + activity log alerts, action group, processing rule to mute alerts during teardown) | alerts | |
-| Configure and interpret monitoring of VMs, storage accounts, and networks by using Azure Monitor Insights | Partial | p12 (VM insights; storage insights viewed) | Insights | |
+| Configure and interpret monitoring of VMs, storage accounts, and networks by using Azure Monitor Insights | Partial | p12 (platform metrics, the agent's `Perf` counters). VM insights isn't enabled (it needs its own DCR); the Storage insights workbook can be opened in the portal | Insights | |
 | Use Azure Network Watcher and Connection monitor | Partial | p14 (IP flow verify, connection troubleshoot); Connection monitor optional | Network Watcher | |
 
 ### Implement backup and recovery
 
 | Objective | Status | Where (planned) | Resources | Evidence |
 |---|---|---|---|---|
-| Create a Recovery Services vault | Optional | optional `backup-vault` exercise | Recovery Services vault | |
-| Create an Azure Backup vault | Optional | optional `backup-vault` exercise (disk backup) | Backup vault | |
-| Create and configure a backup policy | Optional | optional `backup-vault` exercise | backup policy | |
-| Perform backup and restore operations by using Azure Backup | Optional | optional `backup-vault` exercise; core p13 uses Perforce-native backup + disk snapshots | vault, snapshots | |
+| Create a Recovery Services vault | Optional | p13, 8.7 (own resource group, two-part teardown) | Recovery Services vault | |
+| Create an Azure Backup vault | Gap | Not practiced: p13's optional exercise uses a Recovery Services vault | Backup vault | |
+| Create and configure a backup policy | Partial | p13, 8.7 uses `DefaultPolicy`; creating your own policy isn't practiced | backup policy | |
+| Perform backup and restore operations by using Azure Backup | Partial | p13, 8.7: backup on demand and recovery points (optional). No restore from the vault; core p13 restores with P4's own backup and uses disk snapshots | vault, snapshots | |
 | Configure Azure Site Recovery for Azure resources | Gap | Multi-region is out of scope | — | |
 | Perform a failover to a secondary region by using Site Recovery | Gap | — | — | |
-| Configure and interpret reports and alerts for backups | Partial | optional `backup-vault` exercise (backup alerts) | vault | |
+| Configure and interpret reports and alerts for backups | Gap | p13, 8.7 shows backup jobs only | vault | |
 
 ---
 

@@ -4,7 +4,7 @@
 |---|---|
 | Source prompt | [PROMPT.md](PROMPT.md) |
 | Spec created | 2026-12-05 |
-| Status | **Steps 0–2 and 4–8 done; Step 3 done except 3.6 (optional exercises); Step 9 in progress (phases 0–8 written; sessions resume from the last P4 backup)** (see [§12 Build Plan](#12-build-plan-living-checklist)) |
+| Status | **Steps 0–2 and 4–8 done; Step 3 done except 3.6 (optional exercises); Step 9 in progress (phases 0–13 written; sessions resume from the last P4 backup)** (see [§12 Build Plan](#12-build-plan-living-checklist)) |
 | Owner of execution | Claude (authoring only — never deploys to the user's subscription) |
 
 This spec turns PROMPT.md into a buildable plan. It records how I read the prompt, the conflicts and gaps I found, the design decisions that settle them, what the deliverable must contain, and how each part will be checked. §12 is the step-by-step plan. I'll update it as work progresses.
@@ -65,7 +65,7 @@ A complete **tutorial repository** (not a deployment): Markdown lessons in numbe
 | Sample game | Pure **Python 3 standard library** (no pip needed): game logic, JSON config, `unittest` tests, `compileall` as the "compile" step, deterministic generated binary assets (PNG, WAV, `.level` blobs of 1–5 MB), and a `build.py` that writes `build-info.json` and a zip. It runs the same on the Linux and Windows agents. |
 | Artifact store | Azure Blob (persist RG), **Entra auth only** (`allowSharedKeyAccess=false`), access through the agent's managed identity. Firewall: VNet service endpoint plus the workstation IP. No private endpoint (per-hour cost), which is explained as the production alternative. |
 | DNS | **Azure Private DNS zone** `p4lab.internal` with VM auto-registration (AZ-104 DNS), plus a public IP **DNS label** for the workstation-facing P4 endpoint. |
-| Monitoring | Log Analytics (PerGB2018, 30-day retention, **daily cap**), Azure Monitor Agent plus a Data Collection Rule (syslog, perf counters, P4 server log as a custom text log), diagnostic settings for Key Vault and Storage, an action group with email, metric and activity-log alerts. |
+| Monitoring | Log Analytics (PerGB2018, 30-day retention, **daily cap**), Azure Monitor Agent plus a Data Collection Rule (syslog, perf counters), diagnostic settings for Key Vault and Storage, an action group with email, metric and activity-log alerts. The P4 server log as a custom text log was **dropped in 9c**: it needs a custom table, a file data source and read access to a file owned by `perforce`, none testable without Azure. Phase 12 reads the log over SSH; the trigger's messages reach Log Analytics through syslog; the coverage matrix lists the gap. |
 | Secrets | Generated locally with a CSPRNG in PowerShell, written straight to Key Vault (never echoed or written to disk or history). VMs and Jenkins read them through their managed identity. Rotation and destruction scripts are provided. |
 
 ### 1.5 Terraform design
@@ -244,6 +244,7 @@ Perforce-Azure-Project/
 │  ├─ Remove-Lab.ps1                # single teardown: -Mode Session|Full, -VerifyOnly
 │  ├─ Test-Preflight.ps1            # tools, login, quota, region SKU availability, providers
 │  ├─ Update-AccessIp.ps1
+│  ├─ Install-P4Client.ps1 / Enter-LabP4.ps1 / Open-LabJenkins.ps1   # p4.exe, P4 login, Jenkins UI through an SSH tunnel
 │  ├─ New-LabSecrets.ps1 / Rotate-LabSecrets.ps1
 │  ├─ Invoke-Configure.ps1          # scp + ssh config scripts in order
 │  ├─ Test-LabHealth.ps1            # end-to-end verification
@@ -275,7 +276,7 @@ Phases (one folder each, reordered from the prompt for dependencies; all underly
 | 7 | Depots, streams, users, groups, protections, typemaps, triggers | |
 | 8 | Sample game and binary asset workflow | Changelists, locking, shelving, branching, integrate, resolve conflict, labels |
 | 9 | Jenkins controller and agents | JCasC, secrets from Key Vault through the VM identity into RAM, SSH agents (Linux; Windows optional, also over SSH) |
-| 10 | P4 → Jenkins pipeline | Pinned changelist, trigger, polling fallback |
+| 10 | P4 → Jenkins pipeline | Pinned changelist, trigger, manual fallback (no scheduled polling: the lesson explains the choice) |
 | 11 | Artifact publication and provenance | Download plus prove the changelist from the workstation |
 | 12 | Monitoring, logging, alerts | |
 | 13 | Backup, checkpoint, restore, DR, disk snapshots | Optional Azure Backup |
@@ -468,8 +469,8 @@ Delivered in four PRs: 9a (9.1, 9.2, phases 0–3), 9b (phases 4–8), 9c (phase
 - [x] 9.1 Root `README.md`: status, safety rules, folder table, course map linking each written lesson; `PROGRESS.md` template (unchanged)
 - [x] 9.2 `reference/architecture.md` (Mermaid diagram; inventory with the prompt's 8 columns plus Lifecycle), `reference/cost-model.md` (figures from `Get-LabCostEstimate.ps1`, what bills when stopped vs deallocated, final cost checklist), `reference/access-options.md`
 - [x] 9.3 `phases/p00`–`p06` lessons + exercises + answers. p00–p03 in 9a; p04–p06 in 9b. p03 covers storage and Key Vault hands-on (the vault moved to persist in 9c-pre); rotation and versions are in p05, where core is first deployed (`Deploy-Lab.ps1 -SkipConfigure`)
-- [~] 9.4 `phases/p07`–`p11` lessons + exercises + answers. **Done in 9b: p07 and p08** (exercises e01 lock, e02 shelve, e03 populate and copy up, e04 conflict, e05 release stream and label). Every P4 command in p06–p08 was run against P4 Server 2026.2 by `tests/integration/run-local-pipeline.sh --p4-exercises` (24 checks); the lessons quote its output. New workstation scripts: `Install-P4Client.ps1` (p4.exe 2026.2, SHA-256 checked), `Enter-LabP4.ps1` (trust from the fingerprint read over SSH, password from Key Vault on stdin)
-- [ ] 9.5 `phases/p12`–`p15` lessons + break/fix exercises + answers
+- [x] 9.4 `phases/p07`–`p11` lessons + exercises + answers. **9b: p07 and p08** (exercises e01 lock, e02 shelve, e03 populate and copy up, e04 conflict, e05 release stream and label). Every P4 command in p06–p08 was run against P4 Server 2026.2 by `tests/integration/run-local-pipeline.sh --p4-exercises` (24 checks); the lessons quote its output. New workstation scripts: `Install-P4Client.ps1` (p4.exe 2026.2, SHA-256 checked), `Enter-LabP4.ps1` (trust from the fingerprint read over SSH, password from Key Vault on stdin). **9c: p09–p11**, with `Open-LabJenkins.ps1` (UI through an SSH tunnel, admin password on the clipboard for 60 s). Their expected output quotes a fresh end-to-end run (25 checks): build consoles, `build-info.json`, the trigger's syslog lines
+- [~] 9.5 `phases/p12`–`p15` lessons + break/fix exercises + answers. **9c: p12 and p13** (p13 quotes the `--backup-restore` run, 18 checks; its optional Azure Backup exercise uses its own resource group because the vault can't be deleted for 14 days). p14 and p15 in 9d
 - [ ] 9.6 `phases/p16`–`p18` lessons + answers
 - [ ] 9.7 Remaining `reference/` pages: troubleshooting, checklists, review questions, references, implementation checklist
 - [ ] 9.8 `reference/az104-coverage.md` (objective · where practiced · resources · evidence · gaps)
@@ -501,3 +502,4 @@ Delivered in four PRs: 9a (9.1, 9.2, phases 0–3), 9b (phases 4–8), 9c (phase
 | 2026-12-06 | 9a | Root README course map and status; `reference/architecture.md`, `cost-model.md`, `access-options.md`; lessons and answers for phases 0–3 (14-part template, predict/break/explain steps, ⚠️ SECURITY notes). VM state billing and static public IP billing checked against Microsoft's pages (verified-facts). Phase 3 scope changed: Key Vault hands-on moves to phase 5. |
 | 2026-12-06 | 9b | Lessons and answers for phases 4–8, phase 8 exercises e01–e05, `Install-P4Client.ps1`, `Enter-LabP4.ps1`, and `--p4-exercises` mode for the end-to-end test. Running the exercises against a real server found two more bugs: the artists' `=write` exclusion still let them open code (now a plain exclusion: no access to `src/`), and imported files arrived as `text+x` (seed-game now sets modes). Test-LabHealth reports P4 as not installed (WARN) instead of FAIL before phase 6. |
 | 2026-12-06 | 9c-pre | Sessions resume where they ended (C19). Key Vault moved from core to persist (`git mv`; core reads it with a data source; learner Secrets Officer grant moved with it; `workstation_ip` is now persist-only, so `Update-AccessIp` applies persist only). `p4-backup.sh` gained `--output` and `--as`; `p4-restore.sh` gained `--from-file` and `--if-new-server`; `seed-game.sh` writes the data marker; `Invoke-Configure.ps1` restores on a new server and revalidates the trigger token. New `tests/integration/run-local-pipeline.sh --backup-restore` (18 checks): backup, a later submit, an empty server, restore, logins with the same passwords, re-run and re-seed are no-ops. It settled three ❓: the operator user can checkpoint (backups now run as `op-backup`), checkpoint names are `p4lab.ckp.N`, and p4d stops cleanly on SIGTERM. The end-to-end harness now runs p4d through the lab's own systemd unit. Lessons p00, p02–p06, architecture, verified facts updated. |
+| 2026-12-06 | 9c | Lessons and answers for phases 9–13 (Jenkins, pipeline, artifacts and provenance, monitoring, backup and DR) and `scripts/Open-LabJenkins.ps1`. Fresh end-to-end (25 checks) and backup/restore (18 checks) runs supply the quoted output. Decisions: no scheduled polling (manual fallback, explained in phase 10); the P4 server log isn't collected by Log Analytics (dropped from §1.5, listed as a gap). Azure Backup and incremental snapshot facts checked on Microsoft Learn (verified-facts). Every `az` command in the new lessons was checked against `az … --help` (CLI 2.91.0); none was run against Azure. |

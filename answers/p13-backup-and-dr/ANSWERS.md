@@ -1,0 +1,11 @@
+# Phase 13 answers
+
+1. **No `db.*` in the backup.** The `db.*` files are the live database: copied while p4d runs, they can be inconsistent with each other. The checkpoint is a consistent dump of the same data, taken by the server at one moment, and `p4d -jr` rebuilds every `db.*` file from it. Leaving them out makes the backup smaller and avoids shipping an inconsistent copy that someone might be tempted to use.
+
+2. **A submit at 22:15, after the 21:30 backup, VM deleted at 23:00.** If the VM was deleted by `Remove-Lab.ps1 -Mode Session`, it took a backup first, so the change is kept. If the VM was lost another way, the next session restores the 21:30 backup and the 22:15 change is gone: it's after the recovery point. A studio would ship the rotated journals off the server often (or continuously, to a replica) and replay them after the checkpoint, so the recovery point becomes minutes instead of a day.
+
+3. **`op-backup` instead of `p4admin`.** Least privilege: an operator user can run admin commands such as checkpoints, and can't read or change depot files, users or protections. If the backup's credentials leak, the damage is limited to what an operator can do. It also doesn't count toward the five licensed users, and the super user's password isn't needed by any automation.
+
+4. **A snapshot of a running P4 server's disk.** It's crash-consistent: exactly what was on the disk at one instant, as after a power cut. The checkpoint and journal files already finished on that disk are consistent. The `db.*` files might not be: p4d may have been in the middle of writing them, and only p4d's own recovery (or a restore from the checkpoint) makes them consistent again. Archive files being written at that moment may be incomplete.
+
+5. **Azure Backup in its own resource group.** After protection is stopped, the vault keeps the deleted backup in soft-delete for 14 days and can't be deleted until then. Microsoft's pages don't say whether deleting the resource group around such a vault succeeds; since the vault itself can't be deleted, the safe assumption is that the group can't either, which in core would break every session teardown for two weeks. In its own group, core keeps being torn down normally, and the vault's group is deleted on its own schedule.
