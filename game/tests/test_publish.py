@@ -64,6 +64,20 @@ class Publish(unittest.TestCase):
         self.assertEqual(self.run_publish(), 0)
         self.assertEqual([r.full_url.split("/")[3] for r in self.requests[1:]], ["build-metadata"])
 
+    def test_a_refused_upload_still_publishes_the_rest_and_fails(self):
+        import urllib.error
+        self.write_info("SUCCESS")
+
+        def refusing(req, timeout=0):
+            if "/artifacts/" in req.full_url:
+                self.requests.append(req)
+                raise urllib.error.HTTPError(req.full_url, 403, "AuthorizationPermissionMismatch", {}, None)
+            return self.opener(req, timeout)
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            rc = publish.main(["--out", str(self.out), "--account", "stacct"], opener=refusing)
+        self.assertEqual(rc, 1)
+        self.assertEqual([r.full_url.split("/")[3] for r in self.requests[1:]], ["artifacts", "build-metadata"])
+
     def test_without_an_account_nothing_is_sent(self):
         self.write_info("SUCCESS")
         with contextlib.redirect_stdout(io.StringIO()):

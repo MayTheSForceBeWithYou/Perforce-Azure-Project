@@ -44,7 +44,7 @@ cleanup() {
   rm -rf /p4 /etc/perforce /opt/p4lab /usr/local/bin/p4 /usr/local/bin/p4d
   userdel -r jenkins 2>/dev/null || true
   userdel perforce 2>/dev/null || true
-  rm -rf /tmp/p4lab-e2e.*   # this run and any earlier run kept with --keep or by a failure
+  rm -rf /tmp/p4lab-e2e.?????? 2>/dev/null || true   # this run and any earlier run kept with --keep or by a failure
 }
 if [[ "${1:-}" == --cleanup-only ]]; then cleanup; log "Cleaned up."; exit 0; fi
 on_exit() { if $KEEP; then log "Left running (--keep). Jenkins: $JURL (admin password: $WORK/secrets/jenkins-admin-password)"; else cleanup; fi; }
@@ -231,5 +231,45 @@ n="$(wait_for_build "$before")" || fail "the change-commit trigger didn't start 
 [[ "$(result "$n")" == SUCCESS && "$(info "$n" | jq -r .changelist)" == "$newcl" ]] &&
   ok "submitting changelist $newcl started build #$n through the P4 trigger, and it built cl$newcl" || { console "$n"; fail "triggered build"; }
 [[ "$(SU clients | wc -l)" -le 3 ]] && ok "workspaces in use: $(SU clients | wc -l) of 20" || fail "too many workspaces"
+
+# ---- 6. Phase 14 failure exercises (the P4 and pipeline ones) ------------------------------------
+# Each: inject with phases/p14-failure-injection/faults.sh, check the build fails the way the
+# exercise README says, repair, check the next build succeeds. The console lines that show the
+# failure are kept in /tmp/p4lab-e2e-evidence (the READMEs quote them).
+FAULTS="$REPO/phases/p14-failure-injection/faults.sh"
+EVIDENCE=/tmp/p4lab-e2e-evidence; rm -rf "$EVIDENCE"; mkdir -p "$EVIDENCE"
+evidence() {  # $1 = build, $2 = file: keep the console lines a learner would search for
+  { api "$JURL/job/lantern-keeper/$1/consoleText" | grep -iE 'error|exception|fail|denied|permission|protect|traceback|syntax|assert|no such|unknown|changelist' | grep -v '^\[Pipeline\]' | head -15; } > "$EVIDENCE/$2" || true
+}
+bash "$FAULTS" protect-break > /dev/null 2>&1 || fail "faults.sh protect-break"
+# What P4 itself says to svc-jenkins now (Jenkins only reports "Invalid credentials").
+{ P4PORT="ssl:localhost:${P4PORT##*:}" P4USER=svc-jenkins P4TICKETS="$WORK/svc.tickets" P4TRUST=/p4/.p4trust \
+    p4 login < "$SECRETS_DIR/p4-svc-jenkins-password" 2>&1 || true; } > "$EVIDENCE/fault-f01-p4login.txt"
+grep -i 'svc-jenkins' /p4/logs/log | tail -5 > "$EVIDENCE/fault-f01-p4log.txt" || true
+n="$(build_and_wait "")" || fail "f01 build never finished"
+evidence "$n" fault-f01.txt
+[[ "$(result "$n")" == FAILURE ]] && ok "f01: with the build group's read access removed, build #$n fails in Sync" || fail "f01 build didn't fail"
+bash "$FAULTS" protect-restore > /dev/null 2>&1 || fail "faults.sh protect-restore"
+n="$(build_and_wait "")" || fail "f01 repair build never finished"
+[[ "$(result "$n")" == SUCCESS ]] && ok "f01: protect-restore (protect.txt) repairs it: build #$n succeeds" || { console "$n"; fail "f01 repair"; }
+
+n="$(build_and_wait 999999)" || fail "f02 build never finished"
+evidence "$n" fault-f02.txt
+[[ "$(result "$n")" == FAILURE ]] && ok "f02: a build pinned to changelist 999999 fails in Sync" || fail "f02 build didn't fail"
+
+for f in compile:submit-compile-error test:submit-test-failure; do
+  step="${f%%:*}"; action="${f#*:}"
+  before="$(api "$JURL/job/lantern-keeper/api/json" | jq -r '.lastBuild.number // 0')"
+  bash "$FAULTS" "$action" > "$WORK/fault-$step-inject.log" 2>&1 || { cat "$WORK/fault-$step-inject.log"; fail "faults.sh $action"; }
+  n="$(wait_for_build "$before")" || fail "the $step fault's submit didn't start a build"
+  evidence "$n" "fault-$step.txt"
+  [[ "$(result "$n")" == FAILURE && "$(info "$n" | jq -r .failed_step)" == "$step" ]] &&
+    ok "$action: the submit starts build #$n, which fails in the $step step" || { console "$n"; fail "$action build: $(info "$n" 2>/dev/null | jq -c '{result,failed_step}')"; }
+  before="$n"
+  bash "$FAULTS" undo-last-fault > "$WORK/fault-$step-repair.log" 2>&1 || { cat "$WORK/fault-$step-repair.log"; fail "faults.sh undo-last-fault"; }
+  n="$(wait_for_build "$before")" || fail "the undo's submit didn't start a build"
+  [[ "$(result "$n")" == SUCCESS ]] && ok "undo-last-fault (p4 undo) repairs it: build #$n succeeds" || { console "$n"; fail "undo build"; }
+done
+[[ "$(SU clients | wc -l)" -le 3 ]] && ok "fault exercises left no workspaces behind ($(SU clients | wc -l) in use)" || fail "fault workspaces left behind: $(SU clients)"
 
 log "All $PASS checks passed."

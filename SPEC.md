@@ -4,7 +4,7 @@
 |---|---|
 | Source prompt | [PROMPT.md](PROMPT.md) |
 | Spec created | 2026-12-05 |
-| Status | **Steps 0–2 and 4–7 done; Step 3 done except 3.6 (optional exercises); Step 8 next** (see [§12 Build Plan](#12-build-plan-living-checklist)) |
+| Status | **Steps 0–2 and 4–8 done; Step 3 done except 3.6 (optional exercises); Step 9 next** (see [§12 Build Plan](#12-build-plan-living-checklist)) |
 | Owner of execution | Claude (authoring only — never deploys to the user's subscription) |
 
 This spec turns PROMPT.md into a buildable plan. It records how I read the prompt, the conflicts and gaps I found, the design decisions that settle them, what the deliverable must contain, and how each part will be checked. §12 is the step-by-step plan. I'll update it as work progresses.
@@ -169,7 +169,8 @@ Perforce-Azure-Project/
 │  │  └─ e04-resolve-a-conflict/README.md
 │  ├─ p14-failure-injection/
 │  │  ├─ LESSON.md
-│  │  └─ f01-p4-permissions/ … f08-storage/   # README.md + inject.ps1 + repair.ps1 each
+│  │  ├─ README.md  faults.sh  FaultLab.ps1  Start-LabBuild.ps1
+│  │  └─ f01-p4-permissions/ … f08-storage-soft-delete/   # README.md + inject.ps1 + repair.ps1 each
 │  └─ p18-az104-review/LESSON.md
 ├─ reference/
 │  ├─ architecture.md               # Mermaid diagram + resource inventory (9 columns)
@@ -452,12 +453,14 @@ Status legend: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blo
 - [x] 7.6 Workstation: `Invoke-Configure.ps1` roles p4 → agents → jenkins (copies `config/common` too, appends deployment values, creates the trigger token straight into Key Vault); `Test-LabHealth.ps1` checks Jenkins, agents and the trigger token; `Get-LabKeyVaultSecretValue` (REST read).
 
 ### Step 8 — Failure injection and repair (`phases/p14-failure-injection/fNN-*/`: README + inject.ps1 + repair.ps1)
-- [ ] 8.1 P4 connection/permission failure (protections change / expired ticket / NSG)
-- [ ] 8.2 Failed sync (bad changelist / workspace limit / disk full simulation)
-- [ ] 8.3 Compile/script failure (syntax error submitted to a dev stream)
-- [ ] 8.4 Test failure
-- [ ] 8.5 Artifact upload failure (RBAC removal / storage firewall)
-- [ ] 8.6 Extra: networking (IP changed), identity (MI role missing on KV), storage (lifecycle/soft delete)
+Shared: `faults.sh` (VM-side actions), `FaultLab.ps1` (PowerShell helpers), `Start-LabBuild.ps1`, and an index `README.md`. Each fault folder has a README (break, what you'll see, where to look, evidence, root cause in a `<details>`, repair, verify, explain, prevent) plus `inject.ps1`/`repair.ps1` with `-WhatIf`. The temporary-workspace helpers moved from `seed-game.sh` into `config/p4/lib.sh` so faults can submit as dev1.
+- [x] 8.1 `f01-p4-permissions`: the build group's protections removed. Real symptom: Jenkins "P4: Invalid credentials"; `p4 login` as the user says "password invalid or unset" (P4 doesn't reveal "no access"); cause shown by a super user's `p4 protects -u`. Repair: apply `protect.txt`.
+- [x] 8.2 `f02-failed-sync`: a build pinned to a changelist that isn't in the stream. **Found a real bug**: `@999999` means "as of", so the pipeline built the head and reported success; the Jenkinsfile now fails when the synced change differs from the requested one. Workspace limit and disk full are described, not injected (they would disturb the whole server).
+- [x] 8.3 `f03-compile-failure`: dev1 submits a syntax error to `//game/main` (the job builds main, so the trigger shows the failure); repair with `p4 undo`.
+- [x] 8.4 `f04-test-failure`: a scoring change breaks a unit test (548 != 598); repair with `p4 undo`, and the README discusses changing the test instead.
+- [x] 8.5 `f05-artifact-upload`: the agent identity's container role deleted outside Terraform; evidence from StorageBlobLogs and the Activity Log; repair by re-applying core (drift). `publish.py` now attempts every upload, so build metadata is still published when the package upload is refused.
+- [x] 8.6 `f06-network-access` (NSG source changed; effective rules, IP flow verify; repair `Update-AccessIp -Force`), `f07-identity-keyvault` (Jenkins identity loses Key Vault Secrets User; Jenkins fails at its next restart in ExecStartPre; Key Vault audit log), `f08-storage-soft-delete` (newest build-metadata blob deleted by the agent identity; list with `--include d`, who-deleted from StorageBlobLogs, undelete).
+- [x] 8.7 Validation: f01–f04 run for real in `tests/integration/run-local-pipeline.sh` (25 checks; the READMEs quote its output). f05–f08 need Azure and are **untested**. `tests/Phases.Tests.ps1`: structure, README sections, actions exist, parse, analyzer; shellcheck covers `faults.sh`.
 
 ### Step 9 — Tutorial content
 - [ ] 9.1 Root `README.md`: assumptions, safety rules, course map; `PROGRESS.md` template
@@ -492,3 +495,4 @@ Status legend: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blo
 | 2026-12-06 | 5 | P4 Server configuration as code in `config/p4` (install, seed, specs, submit trigger, backup/restore with timer, admin scripts) and `scripts/Invoke-Configure.ps1`; Deploy-Lab configures P4, Remove-Lab backs up before a session teardown, Test-LabHealth checks P4. P4 2026.2 admin guide read for SSL, security levels, protections, triggers, typemap modifiers, journals and passwords (verified-facts); `configure-p4d.sh` dropped because its flags are undocumented; unconfirmed items listed in verified-facts and checked by the scripts at run time. 104 Pester tests pass (including shellcheck 0.11.0 at warning level, which found two `ls | grep` pipelines, an unused loop variable and an unfollowable `source`, all fixed) plus 8 Python unit tests. Nothing deployed and no P4 server run: the scripts are untested against a live server. |
 | 2026-12-06 | 6 | Sample game "Lantern Keeper" in `game/` with deterministic asset generator, reproducible `build.py`, 18 unit tests, and `seed-game.sh` import (code as dev1, assets as artist1). Verified locally: identical asset and package hashes on Windows (Python 3.13) and Linux/WSL (Python 3.14). SPEC §3 stream and group names aligned with what Step 5 built. Unmerged step-1 branch reviewed: its unique notes carried over, branch deleted. P4 import untested against a live server. |
 | 2026-12-06 | 7 | Jenkins configuration as code (`config/jenkins`, `config/windows-agent`, `config/common`, `game/Jenkinsfile`, `game/tools/publish.py`, P4 `notify-jenkins.sh`) and Invoke-Configure roles for agents and Jenkins. With the learner's WSL distro: Jenkins 2.580.3 and its plugins checked (13 checks), then an end-to-end run against a real P4 Server 2026.2 seeded by the lab's own scripts (17 checks). That run found 8 bugs no offline check could (P4 bootstrap order at security 4, expired super-set passwords, missing `ParentView`, configurable read-back format, credential host:port, utf8 BOM breaking JSON, unencoded trigger payload, polling reusing the pin), all fixed; and resolved most of the ❓ P4 facts. Plugins became a full lock file after `--latest false` picked 5 vulnerable dependency versions. Nothing deployed to Azure; the Windows agent is untested. |
+| 2026-12-06 | 8 | Eight failure exercises in `phases/p14-failure-injection` (P4 permissions, failed sync, compile, test, artifact upload, network, identity, storage), with shared `faults.sh`/`FaultLab.ps1`. f01–f04 run against real P4 and Jenkins in the end-to-end test (25 checks), so their READMEs quote real output. That found a pipeline bug (a pinned build of a changelist outside the stream built the head) and showed P4 hides "no access" behind "password invalid". `publish.py` now publishes build metadata even when the package upload fails. Local merged branches deleted. f05–f08 need Azure: untested. |

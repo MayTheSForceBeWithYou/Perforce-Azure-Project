@@ -67,11 +67,18 @@ def main(argv=None, opener=urllib.request.urlopen):
         return 1
     info = json.loads((args.out / "build-info.json").read_text(encoding="utf-8"))
     token = get_token(opener)
+    # Try every upload even if one fails: build-metadata is the build's record and must be
+    # published even when the package can't be (separate containers, separate roles).
+    failures = []
     for container, name, path, content_type in plan(info, args.out):
         url = blob_url(args.account, container, name)
-        put_blob(url, path.read_bytes(), content_type, token, opener)
-        print(f"Published {url}")
-    return 0
+        try:
+            put_blob(url, path.read_bytes(), content_type, token, opener)
+            print(f"Published {url}")
+        except Exception as exc:  # report it, then try the next upload
+            failures.append(f"{url}: {exc}")
+            print(f"publish failed: {url}: {exc}", file=sys.stderr)
+    return 1 if failures else 0
 
 
 if __name__ == "__main__":

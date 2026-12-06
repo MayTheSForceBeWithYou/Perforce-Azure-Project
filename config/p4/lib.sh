@@ -90,3 +90,48 @@ ensure_login() {
   local user="$1"
   p4u "$user" login -s >/dev/null 2>&1 || p4_login "$user" "$(secret_for_user "$user")"
 }
+
+# ---- Temporary workspaces ------------------------------------------------------------------
+# For scripts that submit on a user's behalf (seed-game.sh, the phase 14 fault scripts).
+# Each workspace counts toward the free tier's 20, so they're always deleted afterwards:
+#   temp_workspaces_begin            # once; sets a trap that deletes them on exit
+#   new_workspace dev1 seed-dev1     # sets ROOT
+#   submit_all dev1 seed-dev1 "$ROOT" "description"
+
+temp_workspaces_begin() {
+  TEMP_WORK="$(mktemp -d /p4/work.XXXXXX)"
+  TEMP_CLIENTS=()
+  trap temp_workspaces_end EXIT
+}
+
+temp_workspaces_end() {
+  local c
+  for c in "${TEMP_CLIENTS[@]}"; do p4u "${P4_SUPER_USER:-p4admin}" client -d -f "$c" >/dev/null 2>&1 || true; done
+  rm -rf "${TEMP_WORK:?}"
+}
+
+# A workspace on a stream (default //game/main), rooted in TEMP_WORK, storing text with Unix
+# line endings so the depot holds the same bytes whoever submits. Sets ROOT. (Not echoed:
+# inside a $(...) subshell TEMP_CLIENTS would be lost and the workspace left behind.)
+new_workspace() {
+  local user="$1" name="$2" stream="${3:-//game/main}"
+  ROOT="$TEMP_WORK/$name"
+  mkdir -p "$ROOT"
+  p4u "$user" client -o -S "$stream" "$name" |
+    sed -e "s#^Root:.*#Root:\t$ROOT#" -e "s#^LineEnd:.*#LineEnd:\tunix#" |
+    p4u "$user" client -i >/dev/null
+  TEMP_CLIENTS+=("$name")
+}
+
+# Runs p4 as a user in one of those workspaces, from its root.
+p4w() {
+  local user="$1" client="$2"; shift 2
+  (cd "$TEMP_WORK/$client" && P4CLIENT="$client" p4u "$user" "$@")
+}
+
+submit_all() {
+  local user="$1" client="$2" root="$3" description="$4"
+  (cd "$root" && P4CLIENT="$client" p4u "$user" reconcile -a //"$client"/... >/dev/null)
+  (cd "$root" && P4CLIENT="$client" p4u "$user" submit -d "$description") >&2 ||
+    die "submit by $user failed (the check-submit trigger prints why above)"
+}
