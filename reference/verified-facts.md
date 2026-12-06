@@ -122,6 +122,8 @@ Source: [5.0 upgrade guide at tag v5.16.0](https://github.com/hashicorp/terrafor
 | Deleted Log Analytics workspaces are kept for **14 days**. Permanent delete: `az monitor log-analytics workspace delete --force`. | [Delete a workspace](https://learn.microsoft.com/en-us/azure/azure-monitor/logs/delete-workspace) | ✅ |
 | **Quota can be 0 for Basv2.** On the author's pay-as-you-go subscription (checked 2026-12-05, eastus2) the regional total was 10 vCPUs and `standardBSFamily` (Standard_B2s) was 10, but `standardBasv2Family`, `standardBsv2Family` and `standardBpsv2Family` were **0**. A 0 limit means Basv2 VMs fail to deploy until you request an increase. Your subscription may differ: `scripts/Test-Preflight.ps1` reads the quota for the size you pick. | `az vm list-usage --location eastus2` | ✅ Decided: the lab uses **Standard_B2s** (2 vCPU / 4 GiB, $0.0416/h Linux, $0.0496/h Windows in the snapshot). The CLI quota request for Basv2 failed with `QuotaNotAvailableForResource`. |
 | Standard_B2s is restricted only in availability zone 3 for the author's subscription; non-zonal VMs are unaffected. | `az vm list-skus --location eastus2 --size Standard_B2s` | ✅ |
+| Requesting Basv2 quota from the CLI (`az quota create`, extension `quota`, provider `Microsoft.Quota`) fails with `QuotaNotAvailableForResource` for `standardBasv2Family` on the author's subscription. Request the increase in the portal (Quotas) or with a support request. | `az quota create --resource-name standardBasv2Family ...` (2026-12-05) | ⚠️ |
+| **Standard_B2s** 2 vCPU / 4 GiB / 20% base CPU / 8 GiB temp disk; **B2ms** 2 vCPU / 8 GiB / 30% (the next step up if the Windows agent needs more memory). | [Bv1 series](https://learn.microsoft.com/en-us/azure/virtual-machines/sizes/general-purpose/bv1-series) | ✅ |
 | Images: Ubuntu `Canonical:ubuntu-24_04-lts:server:latest` is Gen2 x64 (24.04.202612030 on 2026-12-05); Windows `MicrosoftWindowsServer:WindowsServer:2025-datacenter-azure-edition-smalldisk:latest`. | `az vm image show`, `az vm image list` (eastus2) | ✅ |
 | Standard_B2s supports Gen1 and Gen2 images, trusted launch (no `TrustedLaunchDisabled` capability), premium IO, 4 data disks, and **encryption at host** (`EncryptionAtHostSupported=True`). The `Microsoft.Compute/EncryptionAtHost` feature was **NotRegistered** on the author's subscription, so `encryption_at_host` defaults to `false` and becomes a phase 5 exercise. | `az vm list-skus --size Standard_B2s`, `az feature show` | ✅ |
 | cloud-init addresses the P4 data disk as `/dev/disk/azure/scsi1/lun0`. Newer Azure images may name data disks under `/dev/disk/azure/data/by-lun/` instead. | — | ❓ Confirm on the first real P4 VM in phase 5 (`ls -l /dev/disk/azure/`) and fix `cloud-init/p4.yaml` if needed. |
@@ -155,9 +157,11 @@ Full data, with the filter used for each query: [pricing-snapshot.json](pricing-
 
 | Meter | Unit | Price (USD) |
 |---|---|---|
-| Linux Standard_B2als_v2 | hour | 0.0376 |
+| **Linux Standard_B2s (lab default)** | hour | 0.0416 |
+| **Windows Standard_B2s (optional agent, license included)** | hour | 0.0496 |
+| Linux Standard_B2als_v2 (Basv2, if you have quota) | hour | 0.0376 |
 | Linux Standard_B2ats_v2 | hour | 0.0094 |
-| Windows Standard_B2as_v2 (license included) | hour | 0.0844 |
+| Windows Standard_B2as_v2 (Basv2, license included) | hour | 0.0844 |
 | Standard SSD E4 (32 GiB) disk | month | 2.40 |
 | Standard SSD E10 (128 GiB) disk | month | 9.60 |
 | Standard SSD disk operations | 10K | 0.002 |

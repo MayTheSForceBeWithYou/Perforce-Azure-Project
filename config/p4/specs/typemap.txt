@@ -11,6 +11,8 @@ TypeMap:
 	binary+l //....ogg
 	binary+l //....fbx
 	binary+l //....blend
+	binary+l //....level
+	binary+l //....bin
 	binary+lS16 //game/.../generated/...
 	utf8 //game/.../loc/....json
 	text+x //....sh

@@ -1,0 +1,11 @@
+{
+  "title": "Lantern Keeper",
+  "version": "1.0.0",
+  "levels": ["meadow", "caverns", "tower"],
+  "scoring": {
+    "lantern": 100,
+    "step": -1,
+    "finish_bonus": 500
+  },
+  "max_steps": 400
+}

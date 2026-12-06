@@ -4,7 +4,7 @@
 |---|---|
 | Source prompt | [PROMPT.md](PROMPT.md) |
 | Spec created | 2026-12-05 |
-| Status | **Steps 0–2, 4 and 5 done; Step 3 done except 3.6 (optional exercises); Step 6 next** (see [§12 Build Plan](#12-build-plan-living-checklist)) |
+| Status | **Steps 0–2 and 4–6 done; Step 3 done except 3.6 (optional exercises); Step 7 next** (see [§12 Build Plan](#12-build-plan-living-checklist)) |
 | Owner of execution | Claude (authoring only — never deploys to the user's subscription) |
 
 This spec turns PROMPT.md into a buildable plan. It records how I read the prompt, the conflicts and gaps I found, the design decisions that settle them, what the deliverable must contain, and how each part will be checked. §12 is the step-by-step plan. I'll update it as work progresses.
@@ -144,7 +144,7 @@ Identity flows:
 - `vm-agent-*` system MI → **Storage Blob Data Contributor** on `artifacts` and `build-metadata` only.
 - Learner → Owner (deploy), plus **Storage Blob Data Reader** on persist storage (download artifacts). A custom role "P4Lab VM Operator" (start/stop/deallocate) is an optional exercise.
 
-Perforce layout: stream depot `//game` with `//game/main` (mainline), `//game/dev-gameplay` (development), `//game/rel-1.0` (release). Groups `g-admins`, `g-devs`, `g-artists`, `g-build`. Protections give least privilege (`svc-jenkins` read-only on `//game/...` plus write to nothing). Typemap: `binary+l` for art/audio/level, `text` for code/config, `text+x` for scripts, `binary+S` (or similar) for generated outputs if stored. Triggers: `change-submit` policy check (reject disallowed extensions and empty descriptions) and `change-commit` notify Jenkins (`/p4/change` on the p4 plugin, private VNet only).
+Perforce layout: stream depot `//game` with `//game/main` (mainline) and `//game/dev` (development), created by `seed-p4.sh`; the phase 8 exercises add a release stream `//game/rel-1.0`. Groups `p4lab-admins`, `developers`, `artists`, `build` (svc-jenkins) and `p4lab-automation`. Protections give least privilege (`svc-jenkins` read-only on `//game/...`; artists can't write `src/`). Typemap: `binary+l` for art, audio and levels, `utf8` for localized text, `text+x` for scripts, `binary+lS16` for generated outputs if stored. Triggers: `change-submit` policy check (empty descriptions, junk files, case-only collisions) and `change-commit` notify Jenkins (`/p4/change` on the p4 plugin, private VNet only; Step 7).
 
 Pipeline: parameter `CHANGELIST` (default = head) → p4 plugin `populate` with `pin` → `build.py` (compile, test, package) → `build-info.json` (changelist, build number, timestamp, agent, result, stream, git-free provenance) → `az storage blob upload --auth-mode login` through the agent's MI → archived in Jenkins → status reported. A label (`rel-1.0-build-<n>`) or `p4 tag` marks release builds.
 
@@ -336,7 +336,7 @@ The PROMPT.md criteria, each mapped to a tutorial step **and** an observable che
 | P4 install and packages | package.perforce.com; P4 Server admin guide and release notes (`ftp.perforce.com/perforce/r26.2/doc/user/relnotes.txt`) |
 | Jenkins LTS and Java | jenkins.io/changelog-stable, jenkins.io/doc/book/installing/linux, Java support policy |
 | p4 plugin and JCasC | plugins.jenkins.io/p4, plugins.jenkins.io/configuration-as-code, plugins.jenkins.io/azure-keyvault |
-| Basv2 sizes | learn.microsoft.com/azure/virtual-machines/sizes/general-purpose/basv2-series |
+| B-series sizes | learn.microsoft.com/azure/virtual-machines/sizes/general-purpose/bv1-series (B2s, B2ms); .../basv2-series (Basv2 alternative) |
 | Default outbound access | learn.microsoft.com/azure/virtual-network/ip-services/default-outbound-access |
 | JIT / Defender P2 | learn.microsoft.com/azure/defender-for-cloud/just-in-time-access-overview |
 | Bastion SKUs | learn.microsoft.com/azure/bastion/bastion-sku-comparison |
@@ -385,7 +385,7 @@ Status legend: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blo
 - [x] 0.1 Fetch the AZ-104 study guide; record the "skills as of" date, domains, weights, and objective text → `reference/az104-coverage.md` skeleton (April 17, 2026 outline; 82 objectives)
 - [x] 0.2 Confirm the P4 Server current GA version, apt repo, package name, configure script, and free-tier terms (2026.2, `p4-server`, `configure-p4d.sh`; operator/service users need no license, per the 2024.2 admin guide; cross-check on 2026.2 in phase 7)
 - [x] 0.3 Confirm the Jenkins LTS version, Java requirement, and plugin IDs/versions (p4, configuration-as-code, job-dsl, workflow-aggregator, ssh-slaves, azure-keyvault, audit-trail) (2.580.3, Java 21)
-- [~] 0.4 Confirm Basv2 availability in eastus2, Ubuntu 24.04 and Windows Server image URNs, current Terraform CLI and azurerm versions, and the azurerm resource for each Azure service (note any gaps needing `azapi`). Done: Terraform 1.17.3, azurerm 5.16.0 (5.x breaking changes recorded), Basv2 sizes priced in eastus2, resource names confirmed. **Left for Step 3:** image URNs (need docs or `az vm image list`) and encryption-at-host support on Basv2.
+- [x] 0.4 Confirm VM size availability in eastus2, Ubuntu 24.04 and Windows Server image URNs, current Terraform CLI and azurerm versions, and the azurerm resource for each Azure service. Done: Terraform 1.17.3, azurerm 5.16.0 (5.x breaking changes recorded), resource names confirmed; Basv2 quota is 0, so the lab uses Standard_B2s; image URNs and B2s encryption-at-host support confirmed in Step 3.
 - [x] 0.5 Confirm default outbound access behavior, Bastion SKU capabilities, JIT/Defender requirement, Backup soft-delete behavior, KV/LAW soft delete (auto-shutdown deallocation still ❓ → phase 5)
 - [x] 0.6 Pull prices via the Retail Prices API → `reference/pricing-snapshot.json` (dated), using `scripts/Update-PricingSnapshot.ps1`
 
@@ -427,12 +427,13 @@ Status legend: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blo
 - [x] 5.7 Workstation side: `scripts/Invoke-Configure.ps1` (waits for cloud-init, copies `config/p4`, appends Key Vault/storage/FQDN, runs install and seed, prints the TLS fingerprint); `Deploy-Lab.ps1` runs it after secrets; `Test-LabHealth.ps1` checks port 1666, p4d, the backup timer and free-tier usage.
 
 ### Step 6 — Sample game
-- [ ] 6.1 Game source, config, docs, `gen_assets.py` (deterministic binaries)
-- [ ] 6.2 `build.py` (compile → test → package → build-info.json) and unit tests
-- [ ] 6.3 Run locally: tests pass, package produced, deterministic asset hashes
-- [ ] 6.4 Seed/import script into `//game/main` plus scripted exercises for lock / shelve / branch / integrate / conflict / label
+- [x] 6.1 "Lantern Keeper" (original grid puzzle): `src/lantern` (rules, binary `.level` format, BFS solver, CLI), `config/` (+ `loc/en.json` as `utf8`), `docs/design.md`, `tools/gen_assets.py`. Assets are generated, not committed to Git (`game/assets/` ignored): 2 PNGs (stored-deflate, so no zlib version changes them), 3 WAVs (integer-only waveforms), 3 levels of 1/3/5 MB (seeded Mersenne Twister padding); `tools/asset-manifest.json` holds their hashes.
+- [x] 6.2 `tools/build.py`: compile gate (py_compile to a temp dir) → assets checked against the manifest → tests in-process → reproducible zip (sources, stored, sorted, fixed dates, `version.json`) → `build-info.json` (changelist, stream, build number, timestamp, agent, OS, Python, result, failed step, test counts, package hash, `inputs_sha256`). Always writes build-info; exit 1 on failure, no package.
+- [x] 6.3 Run locally: 18 game tests pass (every level proven winnable by the solver); asset hashes identical on Windows/Python 3.13 and Linux (WSL)/Python 3.14; **the same changelist built on both gives the same package hash**; compile and test failures produce FAILURE build-info with the right step.
+- [x] 6.4 `config/p4/seed-game.sh` (code submitted as dev1, generated assets as artist1, temporary `LineEnd: unix` workspaces deleted afterwards; skipped if `//game/main` has files), run by `Invoke-Configure.ps1`. Typemap gained `.level` and `.bin`. **The lock/shelve/branch/integrate/conflict/label exercise scripts move to Step 9** with the phase 8 lesson they belong to.
 
 ### Step 7 — Jenkins configuration as code
+- [ ] 7.0a Jenkins workspaces must use `LineEnd: unix` (the p4 plugin's workspace setting). A Windows workspace defaults to CRLF text, which would change the package bytes and break reproducibility across agents.
 - [ ] 7.0 `config/p4/triggers/notify-jenkins.sh` (`change-commit`, token from Key Vault) and its line in `specs/triggers.txt`
 - [ ] 7.1 `cloud-init/jenkins.yaml`, `install-jenkins.sh` (pinned LTS, Java 21, plugin manager)
 - [ ] 7.2 `plugins.txt` pinned; `casc/jenkins.yaml` (security, KV credentials, agents, p4 global config, Job DSL seed)
@@ -479,3 +480,4 @@ Status legend: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blo
 | 2026-12-05 | 3 | `terraform/core/` stack and `modules/linux-vm`, `modules/windows-vm`; baseline `cloud-init/*.yaml`. Network foundation moved into persist so the storage firewall's VNet rules always reference existing subnets (storage IP rules don't cover same-region traffic; the network is free). Core finds persist resources by deterministic name. Validated offline: fmt, validate, tflint, 10 mocked `terraform test` runs, 31 Pester tests. Image URNs and B2s capabilities checked live (read-only). 3.6 deferred. Nothing deployed. |
 | 2026-12-06 | 4 | Workstation scripts: `Deploy-Lab`, `Remove-Lab`, `Update-AccessIp`, `New-LabSecrets`, `Rotate-LabSecrets`, `Test-LabHealth`, `Test-Exposure`, `Test-NoBillableResources`, `Get-LabCostEstimate`, with their shared helpers in `LabCommon.ps1` (names computed like Terraform, so teardown works without state). Fixed leftovers from the B2s switch (preflight default, pricing roles, README, SPEC §1.4, coverage row for encryption at host is now Optional). Pricing script retries HTTP 429. Read-only smoke runs against the author's subscription: `Test-NoBillableResources` (clean), `Test-Exposure`, `Test-LabHealth`, `Remove-Lab -Mode Full -WhatIf`. Deploy, teardown and secret writes were not run. Nothing deployed. |
 | 2026-12-06 | 5 | P4 Server configuration as code in `config/p4` (install, seed, specs, submit trigger, backup/restore with timer, admin scripts) and `scripts/Invoke-Configure.ps1`; Deploy-Lab configures P4, Remove-Lab backs up before a session teardown, Test-LabHealth checks P4. P4 2026.2 admin guide read for SSL, security levels, protections, triggers, typemap modifiers, journals and passwords (verified-facts); `configure-p4d.sh` dropped because its flags are undocumented; unconfirmed items listed in verified-facts and checked by the scripts at run time. 104 Pester tests pass (including shellcheck 0.11.0 at warning level, which found two `ls | grep` pipelines, an unused loop variable and an unfollowable `source`, all fixed) plus 8 Python unit tests. Nothing deployed and no P4 server run: the scripts are untested against a live server. |
+| 2026-12-06 | 6 | Sample game "Lantern Keeper" in `game/` with deterministic asset generator, reproducible `build.py`, 18 unit tests, and `seed-game.sh` import (code as dev1, assets as artist1). Verified locally: identical asset and package hashes on Windows (Python 3.13) and Linux/WSL (Python 3.14). SPEC §3 stream and group names aligned with what Step 5 built. Unmerged step-1 branch reviewed: its unique notes carried over, branch deleted. P4 import untested against a live server. |
