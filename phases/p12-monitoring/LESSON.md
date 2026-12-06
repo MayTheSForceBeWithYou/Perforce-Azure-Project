@@ -84,6 +84,8 @@ Get-LabLog 'Syslog | where TimeGenerated > ago(2h) | where Facility in ("auth", 
 
 🔮 **Predict** before the second query: whose logins will you see? Could anyone but you appear?
 
+> ❓ The queries in this phase haven't been run against the lab's workspace yet (nothing here was deployed while the course was written). If a column such as `ProcessName` comes back empty, run `Syslog | take 5` to see what the agent actually fills in, and record it in `PROGRESS.md`.
+
 ### 8.3 Who read that secret? Who wrote that blob?
 
 ```kusto
