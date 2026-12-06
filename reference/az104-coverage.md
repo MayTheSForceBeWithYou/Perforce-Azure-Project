@@ -98,7 +98,7 @@ Phase numbers refer to `phases/pNN-*` folders (see the course map in the root RE
 | Objective | Status | Where (planned) | Resources | Evidence |
 |---|---|---|---|---|
 | Create a virtual machine | Core | p05 (P4 server), p09 (Jenkins + agents) | VMs | |
-| Configure encryption at host for Azure virtual machines | ❓ | p05 if Basv2 supports it (to verify in step 3) | VMs | |
+| Configure encryption at host for Azure virtual machines | Optional | p05 optional: register the `EncryptionAtHost` feature, set `encryption_at_host = true` (Standard_B2s supports it) | VMs | |
 | Move a virtual machine to another resource group, subscription, or region | Optional | p05 optional: move the agent VM to another resource group | VM | |
 | Manage virtual machine sizes | Core | p05 (resize exercise) | VM | |
 | Manage virtual machine disks | Core | p05 (data disk), p13 (snapshots) | managed disks | |
@@ -190,9 +190,9 @@ Phase numbers refer to `phases/pNN-*` folders (see the course map in the root RE
 |---|---|---|---|---|---|
 | Identities and governance | 15 | 8 | 1 | 2 | 4 |
 | Storage | 17 | 7 | 4 | 3 | 3 |
-| Compute | 24 | 3 | 0 | 3 | 17 (+1 ❓) |
+| Compute | 24 | 3 | 0 | 4 | 17 |
 | Virtual networking | 13 | 7 | 0 | 2 | 4 |
 | Monitor and maintain | 13 | 4 | 3 | 4 | 2 |
-| **Total** | **82** | **29** | **8** | **14** | **30 (+1 ❓)** |
+| **Total** | **82** | **29** | **8** | **15** | **30** |
 
 Compute has the largest gap: ARM/Bicep authoring, containers and App Service don't fit a Perforce build lab. Plan separate study for them.

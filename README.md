@@ -35,7 +35,7 @@ Everything is infrastructure as code (Terraform) and configuration as code, kept
 
 ## Assumptions
 
-Region `eastus2`; Ubuntu 24.04 LTS on all Linux VMs; P4 Server 2026.2 on the free tier (5 users, 20 workspaces); Jenkins LTS 2.580.3 on Java 21; VM size Standard_B2als_v2. Prices and VM availability vary by region and agreement. Every version, limit and price is listed with its source and date in [reference/verified-facts.md](reference/verified-facts.md).
+Region `eastus2`; Ubuntu 24.04 LTS on all Linux VMs; P4 Server 2026.2 on the free tier (5 users, 20 workspaces); Jenkins LTS 2.580.3 on Java 21; VM size Standard_B2s (2 vCPU, 4 GiB; Basv2 sizes are cheaper but often have no default quota). Prices and VM availability vary by region and agreement. Every version, limit and price is listed with its source and date in [reference/verified-facts.md](reference/verified-facts.md).
 
 ## How the repository is organized
 
