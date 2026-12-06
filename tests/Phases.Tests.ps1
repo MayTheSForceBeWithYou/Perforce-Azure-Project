@@ -49,6 +49,19 @@ Describe 'Fault <Name>' -ForEach $script:faults {
     }
 }
 
+Describe 'Phase 15 least-privilege probes' {
+    It 'only use faults.sh actions that exist, and never print a probed secret' {
+        $sh = Get-Content (Join-Path $script:p14 'faults.sh') -Raw
+        $actions = [regex]::Matches($sh, '(?m)^  ([a-z0-9|-]+)\)') | ForEach-Object { $_.Groups[1].Value -split '\|' }
+        $text = Get-Content (Join-Path $script:repo 'phases' 'p15-security-review' 'Test-LeastPrivilege.ps1') -Raw
+        $used = [regex]::Matches($text, "Action = '([a-z0-9-]+)'") | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique
+        $used | Should -Not -BeNullOrEmpty
+        foreach ($a in $used) { $actions | Should -Contain $a }
+        $probe = [regex]::Match($sh, '(?s)  probe-secret\)(.*?);;').Groups[1].Value
+        $probe | Should -Match "-o /dev/null" -Because 'the response body holds the secret value'
+    }
+}
+
 Describe 'Phase scripts' {
     It 'every .ps1 under phases/ parses' {
         foreach ($f in Get-ChildItem (Join-Path $script:repo 'phases') -Recurse -Filter *.ps1) {

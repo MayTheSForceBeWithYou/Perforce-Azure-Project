@@ -7,7 +7,7 @@ Build, operate, break, repair, tear down and rebuild a small Perforce-backed gam
 
 Everything is infrastructure as code (Terraform) and configuration as code, kept in this repository. You never click through the portal to build anything.
 
-> **Status:** the lab itself (Terraform, configuration, the sample game, the pipeline, the failure exercises) is complete and tested offline and, for P4 and Jenkins, end to end on Linux. The lessons are being written in order: phases 0–13 are ready, the rest of the course map follows. The plan of record is [SPEC.md](SPEC.md).
+> **Status:** the lab itself (Terraform, configuration, the sample game, the pipeline, the failure exercises) is complete and tested offline and, for P4 and Jenkins, end to end on Linux. All nineteen lessons (phases 0–18) are written. What hasn't been run against Azure yet is marked ❓ where it appears. The plan of record is [SPEC.md](SPEC.md).
 
 ## Safety rules
 
@@ -42,7 +42,7 @@ Region `eastus2`; Ubuntu 24.04 LTS on all Linux VMs; P4 Server 2026.2 on the fre
 | Folder | What's in it |
 |---|---|
 | [`phases/`](phases/README.md) | The tutorial: one folder per phase with a `LESSON.md` and exercises |
-| [`reference/`](reference/architecture.md) | Shared pages: [architecture](reference/architecture.md), [cost model and cost checklist](reference/cost-model.md), [access options](reference/access-options.md), [verified facts](reference/verified-facts.md), [AZ-104 coverage](reference/az104-coverage.md) |
+| [`reference/`](reference/architecture.md) | Shared pages: [architecture](reference/architecture.md), [cost model and cost checklist](reference/cost-model.md), [access options](reference/access-options.md), [verified facts](reference/verified-facts.md), [AZ-104 coverage](reference/az104-coverage.md), [troubleshooting](reference/troubleshooting.md), [security checklist](reference/security-checklist.md), [teardown checklist](reference/teardown-checklist.md), [rebuild checklist](reference/rebuild-checklist.md), [implementation checklist](reference/implementation-checklist.md), [review questions](reference/review-questions.md), [references](reference/references.md) |
 | [`answers/`](answers/README.md) | Checkpoint answers, kept apart so you try first |
 | [`terraform/`](terraform/README.md) | Infrastructure as code |
 | [`config/`](config/README.md), [`cloud-init/`](cloud-init/README.md) | VM configuration as code |
@@ -75,11 +75,11 @@ Phases are worked in order. Each lives in `phases/pNN-<topic>/LESSON.md`. A phas
 | 11 | Artifact publication and build provenance | [Phase 11](phases/p11-artifacts-and-provenance/LESSON.md) |
 | 12 | Monitoring, logging, alerts and diagnostics | [Phase 12](phases/p12-monitoring/LESSON.md) |
 | 13 | Backup, checkpoint, restore and disaster recovery | [Phase 13](phases/p13-backup-and-dr/LESSON.md) |
-| 14 | Failure injection and troubleshooting | planned (the [eight exercises](phases/p14-failure-injection/README.md) are ready) |
-| 15 | Security review and least-privilege hardening | planned |
-| 16 | Complete teardown | planned |
-| 17 | Clean rebuild from source control | planned |
-| 18 | AZ-104 review and portfolio | planned |
+| 14 | Failure injection and troubleshooting | [Phase 14](phases/p14-failure-injection/LESSON.md) |
+| 15 | Security review and least-privilege hardening | [Phase 15](phases/p15-security-review/LESSON.md) |
+| 16 | Complete teardown | [Phase 16](phases/p16-teardown/LESSON.md) |
+| 17 | Clean rebuild from source control | [Phase 17](phases/p17-clean-rebuild/LESSON.md) |
+| 18 | AZ-104 review and portfolio | [Phase 18](phases/p18-az104-review/LESSON.md) |
 
 ## Official references
 
@@ -87,5 +87,6 @@ Phases are worked in order. Each lives in `phases/pNN-<topic>/LESSON.md`. A phas
 - [P4 Server administrator guide](https://help.perforce.com/helix-core/server-apps/p4sag/current/Content/P4SAG/Home-p4sag.html)
 - [Jenkins documentation](https://www.jenkins.io/doc/)
 - [Terraform azurerm provider](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs)
+- Everything else the lab relies on, by topic: [reference/references.md](reference/references.md)
 
 A full, per-phase reference list comes with the last part of the course.

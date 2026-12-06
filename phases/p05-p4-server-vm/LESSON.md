@@ -15,7 +15,7 @@ Deploy the core stack, without configuring the software, and examine what makes 
 | Compute | Create a virtual machine | Three Ubuntu 24.04 VMs, trusted launch, from Terraform |
 | Compute | Manage virtual machine sizes | Standard_B2s; a resize the policy refuses |
 | Compute | Manage virtual machine disks | OS disks and the P4 data disk (LUN 0, mounted at `/p4`) |
-| Compute | Configure encryption at host (optional) | Section 8.8 |
+| Compute | Configure encryption at host (optional) | Section 8.9 |
 | Identities and governance | Managed identities; assign roles at different scopes | System-assigned identities with data roles on one container or the vault |
 | Storage / security | Key Vault secrets and RBAC | `New-LabSecrets.ps1`, `Rotate-LabSecrets.ps1`, versions |
 | Virtual networking | Configure Azure DNS (private zones) | `p4lab.internal`, VM auto-registration |

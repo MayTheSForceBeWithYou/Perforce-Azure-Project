@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# VM-side actions for the phase 14 failure exercises. The fNN-*/inject.ps1 and repair.ps1
+# VM-side actions for the phase 14 failure exercises and the phase 15 probes. The fNN-*/inject.ps1 and repair.ps1
 # scripts copy this file to a VM and run one action as root:
 #
 #   sudo bash faults.sh <action> [argument]
@@ -15,6 +15,11 @@
 # Agent actions (use the agent VM's managed identity):
 #   blob-delete-latest <storage account>    delete the newest build-metadata blob
 #   blob-undelete <storage account>          restore it from blob soft delete
+# Least-privilege probes for phase 15 (any VM, with that VM's managed identity). Each prints
+# one line, "PROBE <HTTP status>", and nothing else from the response:
+#   probe-secret <vault>/<secret>           try to read a Key Vault secret (the value is discarded)
+#   probe-blob-write <account>/<container>  try to write security-probe/<host>.txt; deleted
+#                                            again if the write succeeded
 #
 # Every action prints what it did. Nothing here is secret: passwords come from Key Vault.
 set -Eeuo pipefail
@@ -127,6 +132,22 @@ case "${1:-}" in
       echo "Restored build-metadata/$name from soft delete"
     fi
     ;;
+  probe-secret)
+    # Never print the response: on success it holds the secret's value.
+    target="${2:?<vault>/<secret> required}"
+    token="$(curl -sf --max-time 10 -H Metadata:true       'http://169.254.169.254/metadata/identity/oauth2/token?api-version=2018-02-01&resource=https://vault.azure.net' | jq -er .access_token)"
+    code="$(curl -s --max-time 15 -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $token"       "https://${target%%/*}.vault.azure.net/secrets/${target#*/}?api-version=7.4")"
+    echo "PROBE $code"
+    ;;
+  probe-blob-write)
+    target="${2:?<account>/<container> required}"
+    token="$(curl -sf --max-time 10 -H Metadata:true       'http://169.254.169.254/metadata/identity/oauth2/token?api-version=2018-02-01&resource=https://storage.azure.com/' | jq -er .access_token)"
+    api=(-s --max-time 15 -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $token" -H "x-ms-version: 2023-11-03")
+    url="https://${target%%/*}.blob.core.windows.net/${target#*/}/security-probe/$(hostname).txt"
+    code="$(curl "${api[@]}" -X PUT -H 'x-ms-blob-type: BlockBlob' -H 'Content-Type: text/plain' --data-binary 'phase 15 probe' "$url")"
+    if [[ "$code" == 201 ]]; then curl "${api[@]}" -X DELETE "$url" > /dev/null; fi
+    echo "PROBE $code"
+    ;;
   *)
-    sed -n '2,20p' "$0"; exit 2 ;;
+    sed -n '2,24p' "$0"; exit 2 ;;
 esac

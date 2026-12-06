@@ -86,5 +86,5 @@ Run at the end of every session, and once more after a full teardown.
 - [ ] `az vm list -o table` shows no lab VMs.
 - [ ] `az network public-ip list -o table` shows no `pip-vm-*` addresses.
 - [ ] `az disk list -o table` shows no `osdisk-*` or `datadisk-*` disks.
-- [ ] Cost Management → Cost analysis, grouped by resource group, shows charges only for `rg-p4lab-persist-lab` and `rg-p4lab-tfstate` after today (it lags 8–24 hours).
+- [ ] Cost Management → Cost analysis, grouped by resource group, shows charges only for `rg-p4lab-persist-lab` and `rg-p4lab-tfstate` after today. Cost data lags 8–24 hours (EA, MCA) or up to 72 hours (pay-as-you-go): check again three days later.
 - [ ] After a **full** teardown: `./scripts/Test-NoBillableResources.ps1` (without `-AllowPersistent`) prints "Clean", and `az keyvault list-deleted` shows no `kv-p4lab-*`.

@@ -1,6 +1,6 @@
 # Phase 13 · Backup, checkpoint, restore and disaster recovery
 
-[Course map](../../README.md#course-map) · Previous: [Phase 12](../p12-monitoring/LESSON.md) · Next: Phase 14, failure injection (lesson coming in the next part of the course; the [eight exercises](../p14-failure-injection/README.md) are ready)
+[Course map](../../README.md#course-map) · Previous: [Phase 12](../p12-monitoring/LESSON.md) · Next: [Phase 14, failure injection →](../p14-failure-injection/LESSON.md)
 
 **You already know** that a backup you've never restored is a hope, not a backup. **After this phase** you've taken a P4 backup, restored it over a live server, measured what was lost, and compared it with two Azure-level alternatives: managed disk snapshots and (optionally) Azure Backup. You can say what each one protects against and what it can't.
 
