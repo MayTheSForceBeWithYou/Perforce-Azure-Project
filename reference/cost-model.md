@@ -67,7 +67,7 @@ A **Standard static public IP bills whether or not anything is attached**. That'
 | Compute | 3 (or 4) VMs | Hours the VM is allocated | B-series burstable sizes; teardown every session; auto-shutdown as a backstop |
 | Storage | OS and data disks; blob storage | Provisioned GiB per month (disks); GB stored (blobs) | Smallest Standard SSD (32 GiB); lifecycle rules expire artifacts at 14 days, metadata at 90, backups at 30 (cool after 7) |
 | Networking | Public IPs, DNS zone, egress | Hours (IPs); zones per month; GB out | One IP per VM, deleted each session; no NAT gateway, Bastion or VPN gateway |
-| Monitoring | Log Analytics | GB ingested | 0.5 GB daily cap; only syslog warnings and a few counters |
+| Monitoring | Log Analytics | GB ingested | 0.5 GB daily cap; six syslog facilities (Info and above) and five counters |
 | Backup | P4 checkpoints in blob storage | GB stored | P4's own checkpoint and journal instead of Azure Backup ($10 per protected VM per month in the snapshot) |
 
 ## Guards

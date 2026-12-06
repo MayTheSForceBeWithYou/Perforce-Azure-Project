@@ -7,7 +7,7 @@ Build, operate, break, repair, tear down and rebuild a small Perforce-backed gam
 
 Everything is infrastructure as code (Terraform) and configuration as code, kept in this repository. You never click through the portal to build anything.
 
-> **Status:** the lab itself (Terraform, configuration, the sample game, the pipeline, the failure exercises) is complete and tested offline and, for P4 and Jenkins, end to end on Linux. The lessons are being written in order: phases 0–8 are ready, the rest of the course map follows. The plan of record is [SPEC.md](SPEC.md).
+> **Status:** the lab itself (Terraform, configuration, the sample game, the pipeline, the failure exercises) is complete and tested offline and, for P4 and Jenkins, end to end on Linux. The lessons are being written in order: phases 0–13 are ready, the rest of the course map follows. The plan of record is [SPEC.md](SPEC.md).
 
 ## Safety rules
 
@@ -70,11 +70,11 @@ Phases are worked in order. Each lives in `phases/pNN-<topic>/LESSON.md`. A phas
 | 6 | P4 installation through configuration as code | [Phase 6](phases/p06-p4-install/LESSON.md) |
 | 7 | Depots, streams, users, groups, protections, typemaps, triggers | [Phase 7](phases/p07-p4-structure/LESSON.md) |
 | 8 | Sample game and the binary-asset workflow | [Phase 8](phases/p08-game-and-assets/LESSON.md) |
-| 9 | Jenkins controller and build agents | planned |
-| 10 | Perforce-to-Jenkins pipeline | planned |
-| 11 | Artifact publication and build provenance | planned |
-| 12 | Monitoring, logging, alerts and diagnostics | planned |
-| 13 | Backup, checkpoint, restore and disaster recovery | planned |
+| 9 | Jenkins controller and build agents | [Phase 9](phases/p09-jenkins/LESSON.md) |
+| 10 | Perforce-to-Jenkins pipeline | [Phase 10](phases/p10-pipeline/LESSON.md) |
+| 11 | Artifact publication and build provenance | [Phase 11](phases/p11-artifacts-and-provenance/LESSON.md) |
+| 12 | Monitoring, logging, alerts and diagnostics | [Phase 12](phases/p12-monitoring/LESSON.md) |
+| 13 | Backup, checkpoint, restore and disaster recovery | [Phase 13](phases/p13-backup-and-dr/LESSON.md) |
 | 14 | Failure injection and troubleshooting | planned (the [eight exercises](phases/p14-failure-injection/README.md) are ready) |
 | 15 | Security review and least-privilege hardening | planned |
 | 16 | Complete teardown | planned |
