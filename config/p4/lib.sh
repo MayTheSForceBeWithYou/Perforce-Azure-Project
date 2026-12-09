@@ -60,17 +60,22 @@ secret_for_user() {
 # at the user's next login), so:
 #   1. the super user sets a random temporary password (p4 asks for it twice)
 #   2. the user changes it to the Key Vault value (old, new, new), which isn't expired
-# Every value travels on stdin; nothing is an argument or touches the disk.
+# Every value travels on stdin; no password is an argument or touches the disk. Step 2 gets its
+# own temporary ticket file, deleted straight away, so the shared one isn't touched. Never point
+# P4TICKETS at /dev/null: this runs as root, and a tool that rewrites its ticket file could
+# replace the device with a regular file that only root can write to.
 set_password() {
-  local user="$1" pw tmp
+  local user="$1" pw tmp tickets rc=0
   pw="$(kv_secret "$(secret_for_user "$user")")"
   tmp="Tmp$(head -c 24 /dev/urandom | base64 | tr -d '/+=\n')9"
   printf '%s\n%s\n' "$tmp" "$tmp" | p4u "${P4_SUPER_USER:-p4admin}" passwd "$user" >/dev/null ||
     die "couldn't set a temporary password for $user"
+  tickets="$(mktemp)"
   printf '%s\n%s\n%s\n' "$tmp" "$pw" "$pw" |
-    P4PORT="ssl:localhost:${P4PORT##*:}" P4USER="$user" P4TICKETS=/dev/null P4TRUST="$P4_TRUST_FILE" p4 passwd >/dev/null ||
-    die "$user couldn't change its temporary password to the Key Vault value"
-  unset pw tmp
+    P4PORT="ssl:localhost:${P4PORT##*:}" P4USER="$user" P4TICKETS="$tickets" P4TRUST="$P4_TRUST_FILE" p4 passwd >/dev/null ||
+    rc=$?
+  rm -f "$tickets"; unset pw tmp
+  [[ $rc -eq 0 ]] || die "$user couldn't change its temporary password to the Key Vault value"
 }
 
 # Prove a user can log in with its current Key Vault password, without touching the shared
